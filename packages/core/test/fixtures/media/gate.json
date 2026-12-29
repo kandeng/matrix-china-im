@@ -1,0 +1,80 @@
+{
+  "family": "media",
+  "kind": "gate",
+  "rules": [
+    "MEDIA-1",
+    "MEDIA-2",
+    "CAP-2"
+  ],
+  "cases": [
+    {
+      "name": "ok",
+      "input": {
+        "size": 1024,
+        "mime": "image/png",
+        "config": {
+          "maxBytes": 2048
+        }
+      },
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "name": "too-large",
+      "input": {
+        "size": 4096,
+        "mime": "image/png",
+        "config": {
+          "maxBytes": 2048
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error": "media_too_large"
+      }
+    },
+    {
+      "name": "mime-disallowed",
+      "input": {
+        "size": 10,
+        "mime": "application/x-msdownload",
+        "config": {
+          "maxBytes": 2048
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error": "mime_disallowed"
+      }
+    },
+    {
+      "name": "mime-null",
+      "input": {
+        "size": 10,
+        "mime": null,
+        "config": {
+          "maxBytes": 2048
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error": "mime_disallowed"
+      }
+    },
+    {
+      "name": "size-wins-over-mime",
+      "input": {
+        "size": 9999,
+        "mime": "application/x-msdownload",
+        "config": {
+          "maxBytes": 2048
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error": "media_too_large"
+      }
+    }
+  ]
+}

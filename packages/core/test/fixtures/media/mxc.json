@@ -1,0 +1,41 @@
+{
+  "family": "media",
+  "kind": "mxc",
+  "rules": [
+    "MEDIA-4",
+    "MEDIA-9"
+  ],
+  "cases": [
+    {
+      "name": "valid",
+      "input": {
+        "uri": "mxc://example.org/abc123"
+      },
+      "expected": {
+        "serverName": "example.org",
+        "mediaId": "abc123"
+      }
+    },
+    {
+      "name": "missing-id",
+      "input": {
+        "uri": "mxc://example.org/"
+      },
+      "expected": null
+    },
+    {
+      "name": "bad-scheme",
+      "input": {
+        "uri": "https://example.org/abc"
+      },
+      "expected": null
+    },
+    {
+      "name": "extra-path",
+      "input": {
+        "uri": "mxc://example.org/a/b"
+      },
+      "expected": null
+    }
+  ]
+}

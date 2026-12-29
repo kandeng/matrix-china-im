@@ -1,0 +1,107 @@
+{
+  "family": "media",
+  "kind": "mime-sniff",
+  "rules": [
+    "MEDIA-2"
+  ],
+  "cases": [
+    {
+      "name": "jpeg",
+      "input": {
+        "hex": "FFD8FFE000104A464946"
+      },
+      "expected": "image/jpeg"
+    },
+    {
+      "name": "png",
+      "input": {
+        "hex": "89504E470D0A1A0A0000000D49484452"
+      },
+      "expected": "image/png"
+    },
+    {
+      "name": "gif89a",
+      "input": {
+        "hex": "474946383961"
+      },
+      "expected": "image/gif"
+    },
+    {
+      "name": "webp",
+      "input": {
+        "hex": "52494646240000005745425056503820"
+      },
+      "expected": "image/webp"
+    },
+    {
+      "name": "wav",
+      "input": {
+        "hex": "524946462400000057415645666D7420"
+      },
+      "expected": "audio/wav"
+    },
+    {
+      "name": "ogg",
+      "input": {
+        "hex": "4F67675300020000000000000000"
+      },
+      "expected": "audio/ogg"
+    },
+    {
+      "name": "mp3-id3",
+      "input": {
+        "hex": "4944330300000000002176"
+      },
+      "expected": "audio/mpeg"
+    },
+    {
+      "name": "mp3-sync",
+      "input": {
+        "hex": "FFFB900400000000"
+      },
+      "expected": "audio/mpeg"
+    },
+    {
+      "name": "silk",
+      "input": {
+        "hex": "232153494C4B5F563300000000"
+      },
+      "expected": "audio/x-silk"
+    },
+    {
+      "name": "pdf",
+      "input": {
+        "hex": "255044462D312E340A"
+      },
+      "expected": "application/pdf"
+    },
+    {
+      "name": "mp4-isom",
+      "input": {
+        "hex": "000000186674797069736F6D"
+      },
+      "expected": "video/mp4"
+    },
+    {
+      "name": "mov-qt",
+      "input": {
+        "hex": "000000186674797071742020"
+      },
+      "expected": "video/quicktime"
+    },
+    {
+      "name": "webm-ebml",
+      "input": {
+        "hex": "1A45DFA3934282886D617472"
+      },
+      "expected": "video/webm"
+    },
+    {
+      "name": "unknown",
+      "input": {
+        "hex": "00010203040506"
+      },
+      "expected": null
+    }
+  ]
+}

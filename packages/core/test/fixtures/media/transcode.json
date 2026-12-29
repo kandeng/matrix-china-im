@@ -1,0 +1,51 @@
+{
+  "family": "media",
+  "kind": "transcode",
+  "rules": [
+    "MEDIA-3"
+  ],
+  "cases": [
+    {
+      "name": "silk-to-ogg",
+      "input": {
+        "mime": "audio/x-silk"
+      },
+      "expected": {
+        "needed": true,
+        "targetMime": "audio/ogg",
+        "targetMsgType": "m.audio"
+      }
+    },
+    {
+      "name": "mp4-thumbnail",
+      "input": {
+        "mime": "video/mp4"
+      },
+      "expected": {
+        "needed": false,
+        "targetMsgType": "m.video",
+        "thumbnail": true
+      }
+    },
+    {
+      "name": "png-passthrough",
+      "input": {
+        "mime": "image/png"
+      },
+      "expected": {
+        "needed": false,
+        "targetMsgType": "m.image"
+      }
+    },
+    {
+      "name": "pdf-passthrough",
+      "input": {
+        "mime": "application/pdf"
+      },
+      "expected": {
+        "needed": false,
+        "targetMsgType": "m.file"
+      }
+    }
+  ]
+}

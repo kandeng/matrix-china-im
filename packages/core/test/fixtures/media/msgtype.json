@@ -1,0 +1,37 @@
+{
+  "family": "media",
+  "kind": "msgtype",
+  "rules": [
+    "MEDIA-4"
+  ],
+  "cases": [
+    {
+      "name": "image",
+      "input": {
+        "mime": "image/png"
+      },
+      "expected": "m.image"
+    },
+    {
+      "name": "video",
+      "input": {
+        "mime": "video/mp4"
+      },
+      "expected": "m.video"
+    },
+    {
+      "name": "audio",
+      "input": {
+        "mime": "audio/ogg"
+      },
+      "expected": "m.audio"
+    },
+    {
+      "name": "file",
+      "input": {
+        "mime": "application/pdf"
+      },
+      "expected": "m.file"
+    }
+  ]
+}

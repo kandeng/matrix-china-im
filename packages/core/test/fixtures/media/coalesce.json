@@ -1,0 +1,66 @@
+{
+  "family": "media",
+  "kind": "coalesce",
+  "rules": [
+    "MEDIA-6"
+  ],
+  "cases": [
+    {
+      "name": "caption-into-media",
+      "input": {
+        "arrivalKind": "text",
+        "priorKind": "media",
+        "deltaMs": 3000
+      },
+      "expected": {
+        "coalesce": true,
+        "into": "media"
+      }
+    },
+    {
+      "name": "caption-outside-window",
+      "input": {
+        "arrivalKind": "text",
+        "priorKind": "media",
+        "deltaMs": 6000
+      },
+      "expected": {
+        "coalesce": false
+      }
+    },
+    {
+      "name": "media-into-text",
+      "input": {
+        "arrivalKind": "media",
+        "priorKind": "text",
+        "deltaMs": 1000
+      },
+      "expected": {
+        "coalesce": true,
+        "into": "text"
+      }
+    },
+    {
+      "name": "media-outside-window",
+      "input": {
+        "arrivalKind": "media",
+        "priorKind": "text",
+        "deltaMs": 2000
+      },
+      "expected": {
+        "coalesce": false
+      }
+    },
+    {
+      "name": "text-into-text",
+      "input": {
+        "arrivalKind": "text",
+        "priorKind": "text",
+        "deltaMs": 100
+      },
+      "expected": {
+        "coalesce": false
+      }
+    }
+  ]
+}
