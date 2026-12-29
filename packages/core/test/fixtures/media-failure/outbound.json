@@ -1,0 +1,70 @@
+{
+  "family": "media-failure",
+  "kind": "resolve",
+  "rules": ["MEDIA-9", "NOTICE-1", "Part-F.3"],
+  "cases": [
+    {
+      "name": "outbound: all-or-nothing short-circuits to one placeholder",
+      "input": {
+        "direction": "outbound",
+        "text": "t",
+        "config": { "mediaAllOrNothing": true },
+        "attachments": [
+          { "filename": "a", "failure": "transcode_failed" },
+          { "filename": "b", "failure": "expired" }
+        ]
+      },
+      "expected": {
+        "events": [
+          { "kind": "text", "content": { "msgtype": "m.text", "body": "t" } },
+          {
+            "kind": "notice",
+            "content": {
+              "msgtype": "m.notice",
+              "body": "a: could not be converted",
+              "im.matrix_china.media_error": { "code": "transcode_failed" }
+            }
+          }
+        ],
+        "mediaFailures": 1,
+        "thumbnailFailures": 0
+      }
+    },
+    {
+      "name": "outbound: passthrough attaches raw bytes as m.file on transcode failure",
+      "input": {
+        "direction": "outbound",
+        "config": { "passthroughOnTranscodeFailure": true },
+        "attachments": [{ "filename": "v.ogg", "failure": "transcode_failed" }]
+      },
+      "expected": {
+        "events": [
+          { "kind": "passthrough", "content": { "msgtype": "m.file", "body": "v.ogg" } }
+        ],
+        "mediaFailures": 0,
+        "thumbnailFailures": 0
+      }
+    },
+    {
+      "name": "outbound: download failure with no text still surfaces a placeholder",
+      "input": {
+        "direction": "outbound",
+        "attachments": [{ "filename": "m.mxc", "failure": "download_failed" }]
+      },
+      "expected": {
+        "events": [
+          {
+            "kind": "notice",
+            "content": {
+              "msgtype": "m.notice",
+              "body": "m.mxc: could not be downloaded",
+              "im.matrix_china.media_error": { "code": "download_failed" }
+            }
+          }
+        ],
+        "mediaFailures": 1,
+        "thumbnailFailures": 0
+      }
+    }
+  ]
+}

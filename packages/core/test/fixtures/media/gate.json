@@ -31,7 +31,7 @@
       },
       "expected": {
         "ok": false,
-        "error": "media_too_large"
+        "error": "oversize"
       }
     },
     {
@@ -45,7 +45,7 @@
       },
       "expected": {
         "ok": false,
-        "error": "mime_disallowed"
+        "error": "unsupported_codec"
       }
     },
     {
@@ -59,7 +59,7 @@
       },
       "expected": {
         "ok": false,
-        "error": "mime_disallowed"
+        "error": "unsupported_codec"
       }
     },
     {
@@ -73,7 +73,7 @@
       },
       "expected": {
         "ok": false,
-        "error": "media_too_large"
+        "error": "oversize"
       }
     }
   ]

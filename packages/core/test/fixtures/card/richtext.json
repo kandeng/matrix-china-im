@@ -1,0 +1,129 @@
+{
+  "family": "card",
+  "kind": "richtext",
+  "rules": ["CARD-1", "CARD-2", "CARD-3", "SANITIZE-5"],
+  "cases": [
+    {
+      "name": "render-on: m.text+html then images in source order",
+      "input": {
+        "config": { "renderCards": true },
+        "card": {
+          "title": "Report",
+          "parts": [
+            { "type": "text", "text": "Hello" },
+            { "type": "picture", "downloadCode": "dl_1", "mxc": "mxc://example.org/abc", "filename": "pic.png" },
+            { "type": "text", "text": "World" }
+          ]
+        }
+      },
+      "expected": {
+        "events": [
+          {
+            "kind": "text",
+            "content": {
+              "msgtype": "m.text",
+              "body": "Report\nHello\nWorld",
+              "format": "org.matrix.custom.html",
+              "formatted_body": "Report<br>Hello<br>World"
+            }
+          },
+          {
+            "kind": "image",
+            "content": { "msgtype": "m.image", "body": "pic.png", "url": "mxc://example.org/abc" }
+          }
+        ]
+      }
+    },
+    {
+      "name": "render-off (CARD-3): plain text, no html, never a drop",
+      "input": {
+        "config": { "renderCards": false },
+        "card": { "title": "Report", "parts": [{ "type": "text", "text": "Hello" }] }
+      },
+      "expected": {
+        "events": [
+          { "kind": "text", "content": { "msgtype": "m.text", "body": "Report\nHello" } }
+        ]
+      }
+    },
+    {
+      "name": "SANITIZE-5: html body is escaped, plain body is not",
+      "input": {
+        "config": { "renderCards": true },
+        "card": { "parts": [{ "type": "text", "text": "a <b> & c" }] }
+      },
+      "expected": {
+        "events": [
+          {
+            "kind": "text",
+            "content": {
+              "msgtype": "m.text",
+              "body": "a <b> & c",
+              "format": "org.matrix.custom.html",
+              "formatted_body": "a &lt;b&gt; &amp; c"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "image-only card emits no empty text event",
+      "input": {
+        "config": { "renderCards": true },
+        "card": { "parts": [{ "type": "picture", "downloadCode": "dl9", "mxc": "mxc://h/i" }] }
+      },
+      "expected": {
+        "events": [
+          { "kind": "image", "content": { "msgtype": "m.image", "body": "dl9", "url": "mxc://h/i" } }
+        ]
+      }
+    },
+    {
+      "name": "CARD-2: custom event is additive (after the text fallback)",
+      "input": {
+        "config": { "renderCards": true, "emitCustomEvent": true },
+        "card": { "title": "T", "parts": [{ "type": "text", "text": "body" }] }
+      },
+      "expected": {
+        "events": [
+          {
+            "kind": "text",
+            "content": {
+              "msgtype": "m.text",
+              "body": "T\nbody",
+              "format": "org.matrix.custom.html",
+              "formatted_body": "T<br>body"
+            }
+          },
+          {
+            "kind": "custom",
+            "content": {
+              "type": "im.matrix_china.card",
+              "content": { "title": "T", "truncated": false }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "images keep source order around the aggregated text",
+      "input": {
+        "config": { "renderCards": false },
+        "card": {
+          "parts": [
+            { "type": "picture", "downloadCode": "dlA", "mxc": "mxc://h/a", "filename": "a.png" },
+            { "type": "text", "text": "cap" },
+            { "type": "picture", "downloadCode": "dlB", "mxc": "mxc://h/b", "filename": "b.png" }
+          ]
+        }
+      },
+      "expected": {
+        "events": [
+          { "kind": "text", "content": { "msgtype": "m.text", "body": "cap" } },
+          { "kind": "image", "content": { "msgtype": "m.image", "body": "a.png", "url": "mxc://h/a" } },
+          { "kind": "image", "content": { "msgtype": "m.image", "body": "b.png", "url": "mxc://h/b" } }
+        ]
+      }
+    }
+  ]
+}

@@ -51,9 +51,6 @@ describe("AMSS MEDIA-* conformance", () => {
               M.coalesceCaption(c.input.arrivalKind, c.input.priorKind, c.input.deltaMs, c.input.config ?? {}),
             ).toEqual(c.expected);
             break;
-          case "error-notice":
-            expect(M.buildMediaErrorNotice(c.input.code, c.input.filename)).toEqual(c.expected);
-            break;
           default:
             throw new Error(`unknown media fixture kind: ${file.kind}`);
         }

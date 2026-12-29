@@ -1,0 +1,73 @@
+{
+  "family": "media-failure",
+  "kind": "resolve",
+  "rules": ["MEDIA-1", "MEDIA-7", "NOTICE-1", "Part-F.3"],
+  "cases": [
+    {
+      "name": "inbound: text survives + oversize placeholder",
+      "input": {
+        "direction": "inbound",
+        "text": "see file",
+        "attachments": [
+          { "filename": "big.mp4", "failure": "oversize", "sizeBytes": 99, "limitBytes": 10 }
+        ]
+      },
+      "expected": {
+        "events": [
+          { "kind": "text", "content": { "msgtype": "m.text", "body": "see file" } },
+          {
+            "kind": "notice",
+            "content": {
+              "msgtype": "m.notice",
+              "body": "big.mp4: too large to bridge",
+              "im.matrix_china.media_error": { "code": "oversize", "sizeBytes": 99, "limitBytes": 10 }
+            }
+          }
+        ],
+        "mediaFailures": 1,
+        "thumbnailFailures": 0
+      }
+    },
+    {
+      "name": "inbound: thumbnail failure is skip-only (no placeholder, no drop)",
+      "input": {
+        "direction": "inbound",
+        "attachments": [{ "filename": "clip.mp4", "thumbnailFailed": true }]
+      },
+      "expected": { "events": [], "mediaFailures": 0, "thumbnailFailures": 1 }
+    },
+    {
+      "name": "inbound: per-attachment independence preserves order, success is silent",
+      "input": {
+        "direction": "inbound",
+        "attachments": [
+          { "filename": "a.png", "failure": "corrupt" },
+          { "filename": "ok.png" },
+          { "filename": "b.png", "failure": "expired", "remoteMessageId": "r2" }
+        ]
+      },
+      "expected": {
+        "events": [
+          {
+            "kind": "notice",
+            "content": {
+              "msgtype": "m.notice",
+              "body": "a.png: was corrupt and could not be decoded",
+              "im.matrix_china.media_error": { "code": "corrupt" }
+            }
+          },
+          {
+            "kind": "notice",
+            "content": {
+              "msgtype": "m.notice",
+              "body": "b.png: media link expired before it could be fetched",
+              "im.matrix_china.media_error": { "code": "expired", "remoteMessageId": "r2" }
+            }
+          }
+        ],
+        "mediaFailures": 2,
+        "thumbnailFailures": 0
+      }
+    }
+  ]
+}

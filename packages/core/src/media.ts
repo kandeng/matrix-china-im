@@ -8,13 +8,18 @@
  * mirror the same rules natively (parity enforced by the conformance suite).
  */
 
-/** Clean-rejection codes surfaced as an `m.notice` placeholder (AMSS F.3). */
-export type MediaErrorCode =
-  | "media_too_large"
-  | "mime_disallowed"
-  | "fetch_failed"
+/**
+ * Canonical F.3 media-failure codes (DESIGN.md F.3 / acceptance #11). Surfaced in
+ * an `m.notice` placeholder carrying the `im.matrix_china.media_error` field.
+ */
+export type MediaFailureCode =
+  | "expired"
+  | "download_failed"
+  | "corrupt"
+  | "unsupported_codec"
+  | "oversize"
   | "transcode_failed"
-  | "download_failed";
+  | "upload_failed";
 
 export interface MediaConfig {
   /** MEDIA-1 / CAP-2 hard size cap, in bytes. */
@@ -92,18 +97,18 @@ export function msgTypeForMime(mime: string): MediaMsgType {
   return "m.file";
 }
 
-export type MediaGate = { ok: true } | { ok: false; error: MediaErrorCode };
+export type MediaGate = { ok: true } | { ok: false; error: MediaFailureCode };
 
 /** MEDIA-1 / CAP-2: hard size cap. */
 export function checkMediaSize(size: number, cfg: Partial<MediaConfig> = {}): MediaGate {
   const max = { ...DEFAULT_MEDIA_CONFIG, ...cfg }.maxBytes;
-  return size <= max ? { ok: true } : { ok: false, error: "media_too_large" };
+  return size <= max ? { ok: true } : { ok: false, error: "oversize" };
 }
 
 /** MEDIA-2: reject a disallowed (or unrecognised) mimetype cleanly. */
 export function checkMimeAllowed(mime: string | null, cfg: Partial<MediaConfig> = {}): MediaGate {
   const allowed = { ...DEFAULT_MEDIA_CONFIG, ...cfg }.allowedMimes;
-  if (mime === null || !allowed.includes(mime)) return { ok: false, error: "mime_disallowed" };
+  if (mime === null || !allowed.includes(mime)) return { ok: false, error: "unsupported_codec" };
   return { ok: true };
 }
 
@@ -220,21 +225,54 @@ export function buildMediaEventContent(
   return { msgtype: msgTypeForMime(info.mimetype), body: filename, url: mxc, info };
 }
 
-const HUMAN: Record<MediaErrorCode, string> = {
-  media_too_large: "too large to bridge",
-  mime_disallowed: "unsupported media type",
-  fetch_failed: "could not be fetched",
-  transcode_failed: "could not be converted",
+const HUMAN: Record<MediaFailureCode, string> = {
+  expired: "media link expired before it could be fetched",
   download_failed: "could not be downloaded",
+  corrupt: "was corrupt and could not be decoded",
+  unsupported_codec: "unsupported media type",
+  oversize: "too large to bridge",
+  transcode_failed: "could not be converted",
+  upload_failed: "could not be uploaded",
 };
 
+/** The F.3 machine-readable error field (`im.matrix_china.media_error`). */
+export interface MediaErrorField {
+  code: MediaFailureCode;
+  remoteMessageId?: string;
+  sizeBytes?: number;
+  limitBytes?: number;
+}
+
+export interface MediaFailureNotice {
+  msgtype: "m.notice";
+  body: string;
+  "im.matrix_china.media_error": MediaErrorField;
+}
+
+export interface MediaFailureNoticeOptions {
+  filename?: string;
+  remoteMessageId?: string;
+  sizeBytes?: number;
+  limitBytes?: number;
+}
+
 /**
- * MEDIA-1 / MEDIA-9: reject cleanly. Produces an `m.notice` placeholder carrying
- * the `media_error` code so the conversation is never left in a partial state.
+ * MEDIA-1 / MEDIA-9 / F.3: reject cleanly. Produces an `m.notice` placeholder
+ * (NOTICE-1) carrying the `im.matrix_china.media_error{code,...}` field so the
+ * conversation is never left in a partial state and DSH-Movie ignores it.
  */
-export function buildMediaErrorNotice(
-  code: MediaErrorCode,
-  filename: string,
-): { msgtype: "m.notice"; body: string; media_error: MediaErrorCode } {
-  return { msgtype: "m.notice", body: `${filename}: ${HUMAN[code]}`, media_error: code };
+export function buildMediaFailureNotice(
+  code: MediaFailureCode,
+  opts: MediaFailureNoticeOptions = {},
+): MediaFailureNotice {
+  const subject = opts.filename ? `${opts.filename}: ` : "";
+  const field: MediaErrorField = { code };
+  if (opts.remoteMessageId !== undefined) field.remoteMessageId = opts.remoteMessageId;
+  if (opts.sizeBytes !== undefined) field.sizeBytes = opts.sizeBytes;
+  if (opts.limitBytes !== undefined) field.limitBytes = opts.limitBytes;
+  return {
+    msgtype: "m.notice",
+    body: `${subject}${HUMAN[code]}`,
+    "im.matrix_china.media_error": field,
+  };
 }

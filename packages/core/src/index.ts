@@ -27,6 +27,8 @@ export * from "./registration.js";
 export * from "./health.js";
 export * from "./provisioning.js";
 export * from "./control-room.js";
+export * from "./card.js";
+export * from "./media-failure.js";
 
 export const CORE_PACKAGE = "@matrix-china-im/core";
 export const AMSS_VERSION = "1.0.0";
