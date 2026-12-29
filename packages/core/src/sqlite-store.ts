@@ -4,8 +4,9 @@
  * atomic statement (INSERT OR IGNORE / ON CONFLICT) so it is idempotent and
  * race-safe (ID-1/ID-2), matching MemoryMappingStore semantics exactly.
  *
- * Uses better-sqlite3's bundled N-API prebuild (ABI-stable across Node 20/24);
- * the repo marks it `neverBuiltDependencies` so no node-gyp compile is required.
+ * Uses better-sqlite3 v12 (Node 20 compatible; v13 requires Node >=22). Its
+ * `prebuild-install` fetches a prebuilt N-API binary at install time, so the repo
+ * lists it under pnpm `onlyBuiltDependencies` — no node-gyp compile on CI or local.
  */
 import Database from "better-sqlite3";
 import type { Platform } from "./types.js";
