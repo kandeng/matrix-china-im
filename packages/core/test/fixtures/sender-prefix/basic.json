@@ -1,0 +1,14 @@
+{
+  "family": "sender-prefix",
+  "rules": ["TEXT-3", "TEXT-4", "SANITIZE-6", "G.4"],
+  "cases": [
+    { "name": "group-prefix", "input": { "senderMxid": "@alice:dom", "members": [{ "mxid": "@alice:dom", "displayName": "Alice" }], "body": "hi", "isGroup": true, "config": { "senderPrefix": true, "platformLacksAttribution": false, "maxLength": 100 } }, "expected": "[Alice]: hi" },
+    { "name": "dm-no-prefix", "input": { "senderMxid": "@alice:dom", "members": [{ "mxid": "@alice:dom", "displayName": "Alice" }], "body": "hi", "isGroup": false, "config": { "senderPrefix": true, "platformLacksAttribution": false, "maxLength": 100 } }, "expected": "hi" },
+    { "name": "prefix-off", "input": { "senderMxid": "@alice:dom", "members": [{ "mxid": "@alice:dom", "displayName": "Alice" }], "body": "hi", "isGroup": true, "config": { "senderPrefix": false, "platformLacksAttribution": false, "maxLength": 100 } }, "expected": "hi" },
+    { "name": "wechat-group-mandatory", "input": { "senderMxid": "@alice:dom", "members": [{ "mxid": "@alice:dom", "displayName": "Alice" }], "body": "hi", "isGroup": false, "config": { "senderPrefix": true, "platformLacksAttribution": true, "maxLength": 100 } }, "expected": "[Alice]: hi" },
+    { "name": "localpart-fallback", "input": { "senderMxid": "@dsh-movie-bot:dom", "members": [], "body": "hi", "isGroup": true, "config": { "senderPrefix": true, "platformLacksAttribution": false, "maxLength": 100 } }, "expected": "[dsh-movie-bot]: hi" },
+    { "name": "profile-fallback", "input": { "senderMxid": "@bob:dom", "members": [{ "mxid": "@bob:dom", "displayName": null }], "profileDisplayName": "BobProf", "body": "hi", "isGroup": true, "config": { "senderPrefix": true, "platformLacksAttribution": false, "maxLength": 100 } }, "expected": "[BobProf]: hi" },
+    { "name": "spoof-guard", "input": { "senderMxid": "@eve:dom", "members": [{ "mxid": "@eve:dom", "displayName": "[evil]: x" }], "body": "hi", "isGroup": true, "config": { "senderPrefix": true, "platformLacksAttribution": false, "maxLength": 100 } }, "expected": "[evil: x]: hi" },
+    { "name": "length-cap", "input": { "senderMxid": "@x:dom", "members": [{ "mxid": "@x:dom", "displayName": "ABCDEFGHIJKLMNOPQRSTUVWXYZ" }], "body": "hi", "isGroup": true, "config": { "senderPrefix": true, "platformLacksAttribution": false, "maxLength": 10 } }, "expected": "[ABCDEFGHI\u2026]: hi" }
+  ]
+}

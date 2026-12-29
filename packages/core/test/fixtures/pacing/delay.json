@@ -1,0 +1,10 @@
+{
+  "family": "pacing",
+  "kind": "delay",
+  "rules": ["Part-N/pacing-delay"],
+  "cases": [
+    { "name": "mid-band", "input": { "chars": 100, "seed": 1, "config": { "msPerChar": 10, "minDelayMs": 200, "maxDelayMs": 5000 } }, "expected": { "band": [800, 1200] } },
+    { "name": "min-clamp", "input": { "chars": 5, "seed": 7, "config": { "msPerChar": 10, "minDelayMs": 200, "maxDelayMs": 5000 } }, "expected": { "band": [160, 240] } },
+    { "name": "max-clamp", "input": { "chars": 1000, "seed": 13, "config": { "msPerChar": 10, "minDelayMs": 200, "maxDelayMs": 5000 } }, "expected": { "band": [4000, 6000] } }
+  ]
+}

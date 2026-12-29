@@ -51,8 +51,11 @@
 - **QUOTE-1 (inbound relation).** An inbound message with `replyToRemoteMessageId` that resolves in
   `event_mapping` MUST be emitted with `m.relates_to` = `{ "m.in_reply_to": { "event_id": <mapped> } }`.
 - **QUOTE-2 (unmapped reference fallback).** If `replyToRemoteMessageId` does NOT resolve in
-  `event_mapping`, the bridge MUST emit the message **without** any `m.relates_to` and MUST NOT
-  fabricate quoted text into the body. The miss MUST be logged at debug level.
+  `event_mapping` (e.g. the referenced message was dropped under `mention-only` and never
+  emitted), the bridge MUST NOT emit a broken `m.relates_to` and MUST NOT retroactively create
+  a ghost to attribute it; instead it MUST prepend an inline quoted-text attribution to the
+  body (a `> [Name]: ...` line, or a "replying to an unmirrored message" note when the
+  name/text is unavailable). The miss MUST be logged at debug level.
 - **QUOTE-3 (outbound reverse-map).** An outbound reply MUST resolve its target by looking up
   `event_mapping` on the Matrix `event_id` (direction = inbound) to obtain the remote message id; if
   unmapped, the reply MUST be sent as a plain (unrelated) message per QUOTE-2 semantics.
@@ -228,3 +231,5 @@ Applies to `conversationName`, `senderName`, room name/topic, and ghost `display
   `cargo test` suite MUST both load the same fixtures; divergence fails CI.
 - Media fixtures use small, generated, deterministic assets committed as normal git blobs; the
   oversized-reject case generates its large input at test time (never a committed blob).
+- Vectors that verify behaviour specified only in `DESIGN.md` (e.g. pacing, Part N / D.3.1)
+  tag the DESIGN part (e.g. `"rules": ["Part-N/pacing"]`) instead of an AMSS rule ID.

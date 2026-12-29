@@ -1,0 +1,11 @@
+{
+  "family": "pacing",
+  "kind": "cap",
+  "rules": ["Part-N/daily-cap", "ERR-1"],
+  "cases": [
+    { "name": "under-cap", "input": { "day": "2026-08-09", "count": 0, "dailyCap": 100 }, "expected": { "send": true } },
+    { "name": "just-under-cap", "input": { "day": "2026-08-09", "count": 99, "dailyCap": 100 }, "expected": { "send": true } },
+    { "name": "at-cap", "input": { "day": "2026-08-09", "count": 100, "dailyCap": 100 }, "expected": { "send": false, "error": "SendCapError" } },
+    { "name": "over-cap", "input": { "day": "2026-08-09", "count": 150, "dailyCap": 100 }, "expected": { "send": false, "error": "SendCapError" } }
+  ]
+}
