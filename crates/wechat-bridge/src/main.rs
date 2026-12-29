@@ -2,7 +2,7 @@
 //!
 //! Skeleton only (M0). The real bridge lands in M4 per docs/DESIGN.md:
 //!   - matrix-sdk-appservice transaction endpoint on 127.0.0.1:9001
-//!   - agent-wechat backend (embed `wechat-hub`, or daemon fallback - O1/M4.0 #10)
+//!   - agent-wechat backend (embed `wechat-hub`, or daemon fallback - M4.0 #10 / D.3.1)
 //!   - the Rust projection of the shared core (portals, ghosts, mapping, dedup,
 //!     outbox, media) asserting the SAME AMSS golden fixtures as the TS core.
 //!
