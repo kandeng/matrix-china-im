@@ -19,7 +19,7 @@ jobs:
         with: { version: 9.12.0 }
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           # M0: no committed lockfile, so pnpm caching is disabled (setup-node cache
           # hard-fails without one). Re-enable `cache: pnpm` at M1.
       # FFmpeg is required by BOTH jobs (media transcode fixtures - DESIGN.md M.4)
