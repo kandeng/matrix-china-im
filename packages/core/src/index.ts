@@ -20,6 +20,7 @@ export * from "./relates.js";
 export * from "./pacing.js";
 export * from "./sender-prefix.js";
 export * from "./media.js";
+export * from "./sqlite-store.js";
 
 export const CORE_PACKAGE = "@matrix-china-im/core";
 export const AMSS_VERSION = "1.0.0";
