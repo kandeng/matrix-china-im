@@ -1,0 +1,20 @@
+{
+  "name": "@matrix-china-im/dingtalk",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "DingTalk Matrix bridge - thin RemoteAdapter on @matrix-china-im/core (TS). AS id matrix-china-dingtalk, ghost @dingtalk_*, port 9003.",
+  "license": "MIT",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "lint": "echo \"(lint placeholder)\""
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}

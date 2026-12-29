@@ -1,0 +1,27 @@
+matrix-china-im - Third-Party Notices
+=====================================
+
+This project is MIT-licensed (see LICENSE). It builds on the following
+MIT-licensed third-party components, consumed under TWO distinct models:
+
+1) openclaw-china (WeCom + DingTalk transport) - MIT - VENDORED SOURCE
+   Selected TypeScript transport files are copied into
+   vendor/openclaw-china/{dingtalk,wecom}/ with their original MIT copyright
+   headers retained. This is derivation, so the MIT license text and copyright
+   notice ship with the distributed source. Provenance (forked upstream
+   repo/SHA/tag/date) and the re-sync log are in vendor/UPSTREAM.md
+   (DESIGN.md D.2.1). The Moltbot/openclaw plugin shell is stripped; only the
+   transport is kept.
+
+2) agent-wechat (personal-WeChat protocol crates) - MIT - CRATES.IO DEPENDENCY
+   The Rust bridge (crates/wechat-bridge) LINKS the published crates at build
+   time (exact =semver pins in docs/wechat-crates-pins.md, DESIGN.md D.3.1).
+   NOT vendored source: consumption, not derivation. Attribution is the
+   dependency's own MIT license, surfaced via the cargo-deny / cargo-about
+   license report.
+
+DISCLAIMER: This project is NOT affiliated with, endorsed by, or sponsored by
+Tencent, WeChat, WeCom, DingTalk, or the Matrix.org Foundation.
+matrix-appservice-bridge and matrix-sdk are their respective projects.
+
+See also docs/DESIGN.md Part K (Licensing, attribution & versioning).

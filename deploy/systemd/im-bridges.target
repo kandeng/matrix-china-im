@@ -1,0 +1,6 @@
+[Unit]
+Description=matrix-china-im bridges (WeChat + WeCom + DingTalk)
+Wants=wechat-bridge.service wecom-bridge.service dingtalk-bridge.service
+
+[Install]
+WantedBy=default.target

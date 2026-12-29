@@ -1,0 +1,20 @@
+# dependencies / build output
+node_modules/
+dist/
+target/
+*.tsbuildinfo
+
+# secrets & runtime state — NEVER commit (DESIGN.md I.3)
+*.env
+deploy/env/*.env
+!deploy/env/*.env.example
+registration.yaml
+registration-*.yaml
+deploy/synapse/registration*.yaml
+*.sqlite3
+*.sqlite3-*
+
+# media cache, logs, temp
+media-cache/
+*.log
+.DS_Store

@@ -1,0 +1,13 @@
+# Synapse appservice wiring (DESIGN.md Part E).
+# Each bridge has its OWN registration.yaml (generated via --generate-registration,
+# 0600, gitignored). Point Synapse at all three, then restart Synapse:
+#
+#   app_service_config_files:
+#     - /home/robot/matrix-china-im/deploy/synapse/registration-wechat.yaml
+#     - /home/robot/matrix-china-im/deploy/synapse/registration-wecom.yaml
+#     - /home/robot/matrix-china-im/deploy/synapse/registration-dingtalk.yaml
+#
+# Registration namespaces (exclusive, disjoint as Synapse requires):
+#   wechat   -> users @wechat_.*    id matrix-china-wechat    url http://127.0.0.1:9001
+#   wecom    -> users @wecom_.*     id matrix-china-wecom     url http://127.0.0.1:9002
+#   dingtalk -> users @dingtalk_.*  id matrix-china-dingtalk  url http://127.0.0.1:9003

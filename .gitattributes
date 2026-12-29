@@ -1,0 +1,13 @@
+* text=auto eol=lf
+
+# git-LFS is a documented FALLBACK only (docs/DESIGN.md M.4). Fixtures default to
+# small/synthetic blobs committed normally. Uncomment ONLY if large recorded
+# platform media must ever be committed:
+# packages/core/test/fixtures/**/*.png  filter=lfs diff=lfs merge=lfs -text
+# packages/core/test/fixtures/**/*.jpg  filter=lfs diff=lfs merge=lfs -text
+# packages/core/test/fixtures/**/*.mp4  filter=lfs diff=lfs merge=lfs -text
+# packages/core/test/fixtures/**/*.ogg  filter=lfs diff=lfs merge=lfs -text
+# packages/core/test/fixtures/**/*.wav  filter=lfs diff=lfs merge=lfs -text
+# packages/core/test/fixtures/**/*.amr  filter=lfs diff=lfs merge=lfs -text
+# packages/core/test/fixtures/**/*.silk filter=lfs diff=lfs merge=lfs -text
+# packages/core/test/fixtures/**/*.webm filter=lfs diff=lfs merge=lfs -text

@@ -1,0 +1,21 @@
+{
+  "name": "matrix-china-im",
+  "version": "0.0.0",
+  "private": true,
+  "description": "WeChat / WeCom / DingTalk <-> Matrix (Synapse) portal-room bridges - polyglot Rust + TypeScript monorepo",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "packageManager": "pnpm@9.12.0",
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "lint": "pnpm -r lint",
+    "audit": "pnpm audit --audit-level=high"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}

@@ -1,0 +1,21 @@
+[Unit]
+Description=matrix-china-dingtalk bridge (DingTalk, official Stream API)
+Documentation=https://github.com/kandeng/matrix-china-im
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=%h/matrix-china-im/deploy/env/dingtalk.env
+ExecStartPre=%h/matrix-china-im/deploy/scripts/wait-for-synapse.sh
+ExecStart=/usr/bin/node %h/matrix-china-im/packages/dingtalk/dist/index.js
+Restart=on-failure
+RestartSec=3
+StartLimitBurst=5
+RestartPreventExitStatus=78
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=dingtalk-bridge
+
+[Install]
+WantedBy=default.target

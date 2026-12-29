@@ -1,0 +1,27 @@
+# Optional containerized run (DESIGN.md Part C). Three bridge services + a shared
+# data volume. Single-host loopback assumption (I.9); Synapse is external.
+# Images/Dockerfiles are produced at M4; this compose file is the M0 skeleton.
+services:
+  wechat-bridge:
+    image: matrix-china-im/wechat-bridge:0.0.0
+    env_file: ./env/wechat.env
+    network_mode: host        # loopback to Synapse at 127.0.0.1:8008 (I.9)
+    restart: unless-stopped
+    volumes:
+      - bridge-data:/data
+  wecom-bridge:
+    image: matrix-china-im/wecom-bridge:0.0.0
+    env_file: ./env/wecom.env
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - bridge-data:/data
+  dingtalk-bridge:
+    image: matrix-china-im/dingtalk-bridge:0.0.0
+    env_file: ./env/dingtalk.env
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - bridge-data:/data
+volumes:
+  bridge-data:

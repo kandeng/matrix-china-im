@@ -1,0 +1,21 @@
+[workspace]
+resolver = "2"
+members = ["crates/wechat-bridge"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/kandeng/matrix-china-im"
+authors = ["Kan Deng and matrix-china-im contributors"]
+
+[workspace.dependencies]
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+thiserror = "1"
+tracing = "0.1"
+# Pinned EXACT (=semver) at M4 per docs/wechat-crates-pins.md (DESIGN.md D.3.1):
+# matrix-sdk-appservice = "=0.x.y"
+# agent-wechat / wechat-hub crates       = "=x.y.z"

@@ -1,0 +1,20 @@
+{
+  "name": "@matrix-china-im/wecom",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "WeCom Matrix bridge - thin RemoteAdapter on @matrix-china-im/core (TS). AS id matrix-china-wecom, ghost @wecom_*, port 9002.",
+  "license": "MIT",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "lint": "echo \"(lint placeholder)\""
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}
