@@ -3,7 +3,7 @@
  */
 import type { Platform } from "./types.js";
 
-const PLATFORM_PREFIX: Record<Platform, string> = {
+export const PLATFORM_PREFIX: Record<Platform, string> = {
   wechat_personal: "wx",
   wecom: "wc",
   dingtalk: "dt",
