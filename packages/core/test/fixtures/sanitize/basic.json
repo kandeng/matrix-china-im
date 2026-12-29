@@ -1,0 +1,12 @@
+{
+  "family": "sanitize",
+  "rules": ["SANITIZE-1", "SANITIZE-2", "SANITIZE-3", "SANITIZE-4", "SANITIZE-5", "SANITIZE-6", "SANITIZE-7"],
+  "cases": [
+    { "name": "strip-control-and-bidi", "input": "a\u0001b\u202ec", "options": { "maxLength": 100, "guardPrefix": false, "htmlEscape": false, "emptyFallback": "" }, "expected": "abc" },
+    { "name": "collapse-whitespace", "input": "  hello \n\t world  ", "options": { "maxLength": 100, "guardPrefix": false, "htmlEscape": false, "emptyFallback": "" }, "expected": "hello world" },
+    { "name": "length-cap", "input": "abcdefghij", "options": { "maxLength": 5, "guardPrefix": false, "htmlEscape": false, "emptyFallback": "" }, "expected": "abcd\u2026" },
+    { "name": "prefix-guard", "input": "[admin]: hi", "options": { "maxLength": 100, "guardPrefix": true, "htmlEscape": false, "emptyFallback": "" }, "expected": "admin: hi" },
+    { "name": "empty-fallback", "input": "   ", "options": { "maxLength": 100, "guardPrefix": false, "htmlEscape": false, "emptyFallback": "unknown" }, "expected": "unknown" },
+    { "name": "html-escape", "input": "<b>&\"x\"</b>", "options": { "maxLength": 100, "guardPrefix": false, "htmlEscape": true, "emptyFallback": "" }, "expected": "&lt;b&gt;&amp;&quot;x&quot;&lt;/b&gt;" }
+  ]
+}

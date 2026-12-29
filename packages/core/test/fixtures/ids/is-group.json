@@ -1,0 +1,11 @@
+{
+  "family": "ids",
+  "rules": ["ID-3"],
+  "cases": [
+    { "name": "dingtalk-group", "input": { "platform": "dingtalk", "remoteConversationId": "cidX", "conversationType": "2" }, "expected": true },
+    { "name": "dingtalk-dm", "input": { "platform": "dingtalk", "remoteConversationId": "cidX", "conversationType": "1" }, "expected": false },
+    { "name": "wechat-group", "input": { "platform": "wechat_personal", "remoteConversationId": "12345@chatroom" }, "expected": true },
+    { "name": "wechat-dm", "input": { "platform": "wechat_personal", "remoteConversationId": "wxid_abc" }, "expected": false },
+    { "name": "wecom-group", "input": { "platform": "wecom", "remoteConversationId": "wr1", "conversationType": "group" }, "expected": true }
+  ]
+}

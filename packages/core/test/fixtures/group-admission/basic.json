@@ -1,0 +1,12 @@
+{
+  "family": "group-admission",
+  "rules": ["GA-1", "GA-2", "GA-3", "GA-4", "QUOTE-4"],
+  "cases": [
+    { "name": "dm-always-admit", "input": { "isGroup": false, "capabilitiesGroup": true, "mode": "mention-only", "mentionsSelf": false, "quoteToSelf": false }, "expected": { "admit": true } },
+    { "name": "group-cap-off", "input": { "isGroup": true, "capabilitiesGroup": false, "mode": "all", "mentionsSelf": false, "quoteToSelf": false }, "expected": { "admit": false, "reason": "cap-group" } },
+    { "name": "group-mode-all", "input": { "isGroup": true, "capabilitiesGroup": true, "mode": "all", "mentionsSelf": false, "quoteToSelf": false }, "expected": { "admit": true } },
+    { "name": "mention-only-no-mention", "input": { "isGroup": true, "capabilitiesGroup": true, "mode": "mention-only", "mentionsSelf": false, "quoteToSelf": false }, "expected": { "admit": false, "reason": "not-mentioned" } },
+    { "name": "mention-only-self", "input": { "isGroup": true, "capabilitiesGroup": true, "mode": "mention-only", "mentionsSelf": true, "quoteToSelf": false }, "expected": { "admit": true } },
+    { "name": "quote-to-self", "input": { "isGroup": true, "capabilitiesGroup": true, "mode": "mention-only", "mentionsSelf": false, "quoteToSelf": true }, "expected": { "admit": true } }
+  ]
+}

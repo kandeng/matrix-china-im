@@ -1,0 +1,12 @@
+{
+  "family": "timestamps",
+  "rules": ["TS-2", "TS-3", "TS-4"],
+  "cases": [
+    { "name": "resolve-remote", "fn": "resolveInboundTimestamp", "input": { "remoteCreatedAt": 1000, "localReceiveMs": 2000 }, "expected": 1000 },
+    { "name": "resolve-null", "fn": "resolveInboundTimestamp", "input": { "remoteCreatedAt": null, "localReceiveMs": 2000 }, "expected": 2000 },
+    { "name": "future-skew-reject", "fn": "isFutureSkew", "input": { "ts": 161000, "nowMs": 100000 }, "expected": true },
+    { "name": "future-skew-ok", "fn": "isFutureSkew", "input": { "ts": 150000, "nowMs": 100000 }, "expected": false },
+    { "name": "catchup-in", "fn": "withinCatchupWindow", "input": { "ts": 1000, "nowMs": 100000 }, "expected": true },
+    { "name": "catchup-out", "fn": "withinCatchupWindow", "input": { "ts": 1, "nowMs": 1000000 }, "expected": false }
+  ]
+}
