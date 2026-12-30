@@ -4,14 +4,19 @@ matrix-china-im - Third-Party Notices
 This project is MIT-licensed (see LICENSE). It builds on the following
 MIT-licensed third-party components, consumed under TWO distinct models:
 
-1) openclaw-china (WeCom + DingTalk transport) - MIT - VENDORED SOURCE
-   Selected TypeScript transport files are copied into
-   vendor/openclaw-china/{dingtalk,wecom}/ with their original MIT copyright
-   headers retained. This is derivation, so the MIT license text and copyright
-   notice ship with the distributed source. Provenance (forked upstream
-   repo/SHA/tag/date) and the re-sync log are in vendor/UPSTREAM.md
-   (DESIGN.md D.2.1). The Moltbot/openclaw plugin shell is stripped; only the
-   transport is kept.
+1) openclaw-china (WeCom + DingTalk transport) - MIT - DERIVED SOURCE
+   Upstream: https://github.com/BytePioneer-AI/openclaw-china.git (Moltbot),
+   package version 2026.3.9-1.
+   The DingTalk transport is PORTED/DERIVED into packages/dingtalk/src/ as a
+   thin RemoteAdapter on @matrix-china-im/core (M2); each ported file carries an
+   MIT attribution header. Only DingTalk-specific transport is kept; the Moltbot
+   plugin shell (channel/runtime/onboarding/index, *.plugin.json) and the
+   @openclaw-china/shared + zod dependencies are NOT carried over, and generic
+   message semantics are routed through @matrix-china-im/core instead. The WeCom
+   transport is extracted the same way at M3 (pending). Because this is
+   derivation, the MIT license text and copyright notice ship with the
+   distributed source. Provenance (forked upstream repo/tag/date) and the
+   re-sync log are in vendor/UPSTREAM.md (DESIGN.md D.2.1).
 
 2) agent-wechat (personal-WeChat protocol crates) - MIT - CRATES.IO DEPENDENCY
    The Rust bridge (crates/wechat-bridge) LINKS the published crates at build
