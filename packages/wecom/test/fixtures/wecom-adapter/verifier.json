@@ -1,0 +1,314 @@
+[
+  {
+    "id": "direct-text-admitted",
+    "rules": ["ID-3", "TS-2", "GA-3", "SANITIZE-4"],
+    "mode": "ws",
+    "now": 1700000000000,
+    "config": { "requireMention": true },
+    "payloads": [
+      {
+        "reqId": "req-dm",
+        "body": {
+          "msgid": "m-dm",
+          "chattype": "single",
+          "from": { "userid": "u-1", "name": "Alice" },
+          "msgtype": "text",
+          "text": { "content": "  hello  " },
+          "create_time": 1700000000000
+        }
+      }
+    ],
+    "expectedMessages": [
+      {
+        "platform": "wecom",
+        "remoteConversationId": "u-1",
+        "conversationName": "Alice",
+        "isGroup": false,
+        "remoteSenderId": "u-1",
+        "senderName": "Alice",
+        "remoteMessageId": "m-dm",
+        "timestamp": 1700000000000,
+        "text": "hello"
+      }
+    ]
+  },
+  {
+    "id": "group-mention-admitted",
+    "rules": ["ID-3", "GA-2"],
+    "mode": "ws",
+    "now": 1700000000000,
+    "config": { "requireMention": true },
+    "payloads": [
+      {
+        "reqId": "req-grp",
+        "body": {
+          "msgid": "m-grp",
+          "chattype": "group",
+          "chatid": "chat-g",
+          "from": { "userid": "u-2", "name": "Bob" },
+          "msgtype": "text",
+          "text": { "content": "@bot hi there" },
+          "create_time": 1700000000000
+        }
+      }
+    ],
+    "expectedMessages": [
+      {
+        "platform": "wecom",
+        "remoteConversationId": "chat-g",
+        "conversationName": "Bob",
+        "isGroup": true,
+        "remoteSenderId": "u-2",
+        "senderName": "Bob",
+        "remoteMessageId": "m-grp",
+        "timestamp": 1700000000000,
+        "text": "@bot hi there"
+      }
+    ]
+  },
+  {
+    "id": "group-no-mention-denied",
+    "rules": ["GA-2"],
+    "mode": "ws",
+    "now": 1700000000000,
+    "config": { "requireMention": true },
+    "payloads": [
+      {
+        "reqId": "req-quiet",
+        "body": {
+          "msgid": "m-quiet",
+          "chattype": "group",
+          "chatid": "chat-g",
+          "from": { "userid": "u-3", "name": "Carol" },
+          "msgtype": "text",
+          "text": { "content": "not for the bot" },
+          "create_time": 1700000000000
+        }
+      }
+    ],
+    "expectedMessages": []
+  },
+  {
+    "id": "group-all-mode-admitted",
+    "rules": ["GA-1"],
+    "mode": "ws",
+    "now": 1700000000000,
+    "config": { "requireMention": false },
+    "payloads": [
+      {
+        "reqId": "req-all",
+        "body": {
+          "msgid": "m-all",
+          "chattype": "group",
+          "chatid": "chat-all",
+          "from": { "userid": "u-4", "name": "Dave" },
+          "msgtype": "text",
+          "text": { "content": "anyone here" },
+          "create_time": 1700000000000
+        }
+      }
+    ],
+    "expectedMessages": [
+      {
+        "platform": "wecom",
+        "remoteConversationId": "chat-all",
+        "conversationName": "Dave",
+        "isGroup": true,
+        "remoteSenderId": "u-4",
+        "senderName": "Dave",
+        "remoteMessageId": "m-all",
+        "timestamp": 1700000000000,
+        "text": "anyone here"
+      }
+    ]
+  },
+  {
+    "id": "duplicate-message-ignored",
+    "rules": ["DEDUP-1"],
+    "mode": "ws",
+    "now": 1700000000000,
+    "config": { "requireMention": true },
+    "payloads": [
+      {
+        "reqId": "req-dup-1",
+        "body": {
+          "msgid": "m-dup",
+          "chattype": "single",
+          "from": { "userid": "u-5", "name": "Eve" },
+          "msgtype": "text",
+          "text": { "content": "once" },
+          "create_time": 1700000000000
+        }
+      },
+      {
+        "reqId": "req-dup-2",
+        "body": {
+          "msgid": "m-dup",
+          "chattype": "single",
+          "from": { "userid": "u-5", "name": "Eve" },
+          "msgtype": "text",
+          "text": { "content": "once" },
+          "create_time": 1700000000000
+        }
+      }
+    ],
+    "expectedMessages": [
+      {
+        "platform": "wecom",
+        "remoteConversationId": "u-5",
+        "conversationName": "Eve",
+        "isGroup": false,
+        "remoteSenderId": "u-5",
+        "senderName": "Eve",
+        "remoteMessageId": "m-dup",
+        "timestamp": 1700000000000,
+        "text": "once"
+      }
+    ]
+  },
+  {
+    "id": "dm-allowlist-denied",
+    "rules": ["policy-dm"],
+    "mode": "ws",
+    "now": 1700000000000,
+    "config": { "dmPolicy": "allowlist", "allowFrom": ["someone-else"] },
+    "payloads": [
+      {
+        "reqId": "req-blocked",
+        "body": {
+          "msgid": "m-blocked",
+          "chattype": "single",
+          "from": { "userid": "u-6", "name": "Mallory" },
+          "msgtype": "text",
+          "text": { "content": "let me in" },
+          "create_time": 1700000000000
+        }
+      }
+    ],
+    "expectedMessages": []
+  },
+  {
+    "id": "group-policy-disabled",
+    "rules": ["policy-group"],
+    "mode": "ws",
+    "now": 1700000000000,
+    "config": { "groupPolicy": "disabled", "requireMention": false },
+    "payloads": [
+      {
+        "reqId": "req-gdisabled",
+        "body": {
+          "msgid": "m-gdisabled",
+          "chattype": "group",
+          "chatid": "chat-g7",
+          "from": { "userid": "u-7", "name": "Frank" },
+          "msgtype": "text",
+          "text": { "content": "hello?" },
+          "create_time": 1700000000000
+        }
+      }
+    ],
+    "expectedMessages": []
+  },
+  {
+    "id": "picture-media-attached",
+    "rules": ["MEDIA-1", "MEDIA-2"],
+    "mode": "ws",
+    "now": 1700000000000,
+    "config": { "maxFileSizeMB": 10 },
+    "media": {
+      "aesKey": "01234567890123456789012345678901",
+      "plaintextHex": "89504e470d0a1a0a000102"
+    },
+    "payloads": [
+      {
+        "reqId": "req-media",
+        "body": {
+          "msgid": "m-media",
+          "chattype": "single",
+          "from": { "userid": "u-8", "name": "Grace" },
+          "msgtype": "image",
+          "image": {
+            "url": "https://media.test/x.png",
+            "aeskey": "01234567890123456789012345678901"
+          },
+          "create_time": 1700000000000
+        }
+      }
+    ],
+    "expectedMessages": [
+      {
+        "platform": "wecom",
+        "remoteConversationId": "u-8",
+        "conversationName": "Grace",
+        "isGroup": false,
+        "remoteSenderId": "u-8",
+        "senderName": "Grace",
+        "remoteMessageId": "m-media",
+        "timestamp": 1700000000000,
+        "media": [
+          {
+            "mimeType": "image/png",
+            "filename": "image.jpg",
+            "dataHex": "89504e470d0a1a0a000102"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "webhook-echostr-verified",
+    "rules": ["WEBHOOK-verify", "CRYPTO-signature"],
+    "mode": "webhook",
+    "now": 1700000000000,
+    "config": {
+      "webhookPath": "/hook-verify",
+      "token": "verifier-token",
+      "encodingAESKey": "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG"
+    },
+    "webhook": {
+      "method": "GET",
+      "echostrPlaintext": "ping-echo"
+    },
+    "expectStatus": 200,
+    "expectEcho": "ping-echo",
+    "expectedMessages": []
+  },
+  {
+    "id": "webhook-encrypted-callback-admitted",
+    "rules": ["WEBHOOK-decode", "ID-3", "TS-2", "GA-3"],
+    "mode": "webhook",
+    "now": 1700000000000,
+    "config": {
+      "webhookPath": "/hook-msg",
+      "token": "verifier-token",
+      "encodingAESKey": "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG",
+      "requireMention": true
+    },
+    "webhook": {
+      "method": "POST",
+      "callbackPlaintext": {
+        "msgid": "m-hook",
+        "chattype": "single",
+        "from": { "userid": "u-9", "name": "Heidi" },
+        "msgtype": "text",
+        "text": { "content": "hello via webhook" },
+        "create_time": 1700000000000,
+        "response_url": "https://example.test/reply"
+      }
+    },
+    "expectStatus": 200,
+    "expectedMessages": [
+      {
+        "platform": "wecom",
+        "remoteConversationId": "u-9",
+        "conversationName": "Heidi",
+        "isGroup": false,
+        "remoteSenderId": "u-9",
+        "senderName": "Heidi",
+        "remoteMessageId": "m-hook",
+        "timestamp": 1700000000000,
+        "text": "hello via webhook"
+      }
+    ]
+  }
+]

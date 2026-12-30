@@ -43,3 +43,9 @@ export * from "./outbound.js";
 export * from "./transport.js";
 // Inbound media download + AES decrypt + core MEDIA-1/2 gating.
 export * from "./inbound-download.js";
+// Webhook reply endpoints (response_url store + temp-media serving).
+export * from "./outbound-reply.js";
+// Webhook transport (URL verification + encrypted callback decode + registry).
+export * from "./webhook.js";
+// The RemoteAdapter (mode-selectable WS vs webhook).
+export * from "./adapter.js";
