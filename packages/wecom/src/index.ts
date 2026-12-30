@@ -1,12 +1,29 @@
 /**
- * @matrix-china-im/wecom - WeCom bridge.
- * Skeleton only (M0). M3 implements the RemoteAdapter against docs/DESIGN.md D.2,
- * vendoring the MIT WeCom transport from vendor/openclaw-china/wecom/.
- * AS id: matrix-china-wecom | ghost namespace: @wecom_* | port: 127.0.0.1:9002.
+ * @matrix-china-im/wecom - WeCom bridge (M3).
+ *
+ * A thin `RemoteAdapter` on @matrix-china-im/core (DESIGN.md Parts D.2/F/L),
+ * porting the MIT WeCom transport from openclaw-china `extensions/wecom/`
+ * (see /THIRD_PARTY_NOTICES.txt and /vendor/UPSTREAM.md). Two transports are
+ * supported: `ws` (WSClient long-connection, outbound-connected) and `webhook`
+ * (public HTTP + AES signature verification). All generic semantics (identity,
+ * timestamps, sanitization, group admission, media gating, F.3 notices) live in
+ * core.
+ *
+ * AS id: matrix-china-wecom | ghost namespace: @wc_* (core PLATFORM_PREFIX "wc",
+ * see ghostLocalpart) | port: 127.0.0.1:9002.
  */
 export const ADAPTER = {
   platform: "wecom",
   asId: "matrix-china-wecom",
-  ghostNamespace: "@wecom_",
+  ghostNamespace: "@wc_",
   port: 9002,
 } as const;
+
+// Wire types.
+export * from "./types.js";
+// Config + credentials.
+export * from "./config.js";
+// Redacting logger.
+export * from "./logger.js";
+// Signing / encryption primitives (webhook signature + media AES decrypt).
+export * from "./crypto.js";

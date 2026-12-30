@@ -1,0 +1,8 @@
+{
+  "//": "Build config: resolves @matrix-china-im/core through the workspace symlink to core/dist/index.d.ts (core is built first by `pnpm -r build`). The base tsconfig maps core to SOURCE for `typecheck` (which runs before any build in CI); that source mapping is cleared here so tsc does not pull core/src into this package's emit (rootDir=src).",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "paths": {}
+  }
+}
