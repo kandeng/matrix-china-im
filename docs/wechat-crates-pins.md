@@ -1,6 +1,6 @@
 # agent-wechat crate pins & upgrade procedure
 
-> **Status: M4 in progress (Batch A landed).** Two of the design's crate premises
+> **Status: M4 in progress (Batches A + B landed).** Two of the design's crate premises
 > were found **broken** during M4 version resolution, forcing the design-sanctioned
 > fallbacks (DESIGN.md E.1 and D.3.1). Personal WeChat has **no official API**; it
 > stays **permanently EXPERIMENTAL**, gated behind `allow_personal_wechat` (off),
@@ -26,12 +26,16 @@
   to a separately-run `wx serve` for real-world use. Lands at Batch D.
 
 ## Pins
-### Resolved & in use (Batch A - Rust core parity)
+### Resolved & in use (Batch A core parity + Batch B persistence)
 | Crate | Version | Role | Notes |
 |---|---|---|---|
 | `serde` | `1` (derive) | typed contracts / fixture (de)serialization | workspace dep |
-| `serde_json` | `1` | golden-fixture conformance loader | dev-dependency |
+| `serde_json` | `1` | conformance loader + custody journal + outbox payloads | runtime dep (Batch B) |
 | `unicode-normalization` | `0.1` (resolves `0.1.26`) | NFKC for AMSS SANITIZE-3 | matches TS `String.normalize("NFKC")` |
+| `rusqlite` | `0.44` (bundled, resolves `0.44.0`) | durable SQLite mapping/dedup/outbox store (Part H) | `bundled` = no system `libsqlite3`; mirrors better-sqlite3 prebuilds |
+| `sha2` | `0.10` (resolves `0.10.9`) | DEDUP-4 `sha256(scope+peer+logical)` send idempotency key | byte-parity with TS `node:crypto` |
+| `thiserror` | `2` (resolves `2.0.27`) | typed `StoreError` | |
+| `tempfile` | `3` (resolves `3.27.0`) | hermetic temp dirs for store/journal parity tests | dev-dependency |
 
 ### Staged for later M4 batches (to be pinned EXACT `=semver` when adopted)
 | Crate | Version (crates.io today) | Batch | Role |
@@ -39,8 +43,7 @@
 | `matrix-sdk` | `0.21.0` | C | Matrix client-server (ghosts/send/media) |
 | `axum` | `0.8.9` | C | AS transaction receiver (E.1 fallback) |
 | `ruma` | `0.18.0` | C | event/txn (de)serialization |
-| `rusqlite` | `0.44.0` (bundled) | B | mapping/dedup/outbox persistence |
-| `tokio` / `anyhow` / `thiserror` / `tracing` | `1` / `1` / `1` / `0.1` | B-E | runtime, errors, logging |
+| `tokio` / `anyhow` / `tracing` | `1` / `1` / `0.1` | C-E | async runtime, error context, logging |
 | `wechat-protocol`/`-media`/`-platform`/`-profile`/`-calls` | `4.18.0` | D (optional) | real-backend seam only if the daemon path is exercised |
 
 ## Upgrade procedure

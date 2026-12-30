@@ -10,13 +10,21 @@ repository = "https://github.com/kandeng/matrix-china-im"
 authors = ["Kan Deng and matrix-china-im contributors"]
 
 [workspace.dependencies]
-# Batch A (Rust core parity) deps only. Runtime deps (tokio, anyhow, thiserror,
-# tracing, matrix-sdk, axum, rusqlite) are added back at Batch B/C/E when the
-# persistence, appservice server and adapter land, so the workspace stays warning-clean.
+# Batch A (core parity) + Batch B (persistence) deps. Remaining runtime deps
+# (tokio, anyhow, tracing, matrix-sdk, axum, ruma) are added back at Batch C/E
+# when the appservice server and adapter land, so the workspace stays warning-clean.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # NFKC normalization for AMSS SANITIZE-3 (parity with TS String.normalize("NFKC")).
 unicode-normalization = "0.1"
+# Batch B (Part H persistence): durable SQLite mapping store (bundled = no system
+# libsqlite3 dep, mirrors better-sqlite3's prebuilt-binary approach), sha256 send
+# idempotency keys (DEDUP-4), typed store errors.
+rusqlite = { version = "0.44", features = ["bundled"] }
+sha2 = "0.10"
+thiserror = "2"
+# Test-only: hermetic temp dirs/files for the SQLite + custody-journal parity tests.
+tempfile = "3"
 # Pinned EXACT (=semver) at M4 per docs/wechat-crates-pins.md (DESIGN.md D.3.1):
 # matrix-sdk-appservice = "=0.x.y"
 # agent-wechat / wechat-hub crates       = "=x.y.z"

@@ -20,15 +20,21 @@ name = "matrix_china_wechat"
 path = "src/lib.rs"
 
 [dependencies]
-# Batch A (core parity) needs only serde + NFKC. Runtime deps (tokio, anyhow,
-# thiserror, tracing, serde_json, matrix-sdk, axum) return with Batch C/E when the
+# Batch A (core parity): serde + NFKC. Batch B (Part H persistence): rusqlite
+# (bundled SQLite mapping store), serde_json (custody journal + outbox payloads),
+# sha2 (DEDUP-4 idempotency keys), thiserror (typed StoreError). Remaining runtime
+# deps (tokio, tracing, matrix-sdk, axum, ruma) return with Batch C/E when the
 # appservice server + adapter land.
 serde = { workspace = true }
+serde_json = { workspace = true }
 unicode-normalization = { workspace = true }
+rusqlite = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
 
 [dev-dependencies]
-# Cross-language conformance loader + #[cfg(test)] unit vectors.
-serde_json = { workspace = true }
+# Cross-language conformance loader + #[cfg(test)] unit vectors + hermetic temp dirs.
+tempfile = { workspace = true }
 # Pinned EXACT at M4 (docs/wechat-crates-pins.md):
 # matrix-sdk-appservice is UNPUBLISHED (0.0.1-reserved) -> axum fallback (E.1), pinned at Batch C.
 # wechat-hub is UNPUBLISHED + not in the public repo -> WechatBackend port + synthetic fake (Batch D).
