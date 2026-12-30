@@ -27,3 +27,9 @@ export * from "./config.js";
 export * from "./logger.js";
 // Signing / encryption primitives (webhook signature + media AES decrypt).
 export * from "./crypto.js";
+// WS protocol frame builders + callback normalization.
+export * from "./ws-protocol.js";
+// Inbound media descriptors (pure parse; no download).
+export * from "./inbound-media.js";
+// Inbound normalization -> core InboundMessage.
+export * from "./inbound.js";
