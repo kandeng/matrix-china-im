@@ -1,0 +1,249 @@
+[
+  {
+    "id": "direct-text-admitted",
+    "rules": ["ID-3", "TS-2", "GA-3"],
+    "now": 1700000000000,
+    "config": { "requireMention": true },
+    "payloads": [
+      {
+        "messageId": "s-dm",
+        "raw": {
+          "senderId": "u-1",
+          "senderNick": "Alice",
+          "conversationType": "1",
+          "conversationId": "cidDM",
+          "msgtype": "text",
+          "text": { "content": "  hello  " }
+        }
+      }
+    ],
+    "expectedMessages": [
+      {
+        "platform": "dingtalk",
+        "remoteConversationId": "cidDM",
+        "conversationName": "Alice",
+        "isGroup": false,
+        "remoteSenderId": "u-1",
+        "senderName": "Alice",
+        "remoteMessageId": "s-dm",
+        "timestamp": 1700000000000,
+        "text": "hello"
+      }
+    ]
+  },
+  {
+    "id": "group-mention-admitted",
+    "rules": ["ID-3", "GA-2"],
+    "now": 1700000000000,
+    "config": { "requireMention": true },
+    "payloads": [
+      {
+        "messageId": "s-grp",
+        "raw": {
+          "senderId": "u-2",
+          "senderStaffId": "staff-2",
+          "senderNick": "Bob",
+          "conversationType": "2",
+          "conversationId": "cidGRP",
+          "conversationTitle": "Team Chat",
+          "msgtype": "text",
+          "text": { "content": "hi bot" },
+          "atUsers": [{ "dingtalkId": "robot-app" }]
+        }
+      }
+    ],
+    "expectedMessages": [
+      {
+        "platform": "dingtalk",
+        "remoteConversationId": "cidGRP",
+        "conversationName": "Team Chat",
+        "isGroup": true,
+        "remoteSenderId": "staff-2",
+        "senderName": "Bob",
+        "remoteMessageId": "s-grp",
+        "timestamp": 1700000000000,
+        "text": "hi bot"
+      }
+    ]
+  },
+  {
+    "id": "group-no-mention-denied",
+    "rules": ["GA-2"],
+    "now": 1700000000000,
+    "config": { "requireMention": true },
+    "payloads": [
+      {
+        "messageId": "s-quiet",
+        "raw": {
+          "senderId": "u-3",
+          "senderNick": "Carol",
+          "conversationType": "2",
+          "conversationId": "cidGRP",
+          "msgtype": "text",
+          "text": { "content": "not for the bot" }
+        }
+      }
+    ],
+    "expectedMessages": []
+  },
+  {
+    "id": "group-all-mode-admitted",
+    "rules": ["GA-1"],
+    "now": 1700000000000,
+    "config": { "requireMention": false },
+    "payloads": [
+      {
+        "messageId": "s-all",
+        "raw": {
+          "senderId": "u-4",
+          "senderNick": "Dave",
+          "conversationType": "2",
+          "conversationId": "cidGRP",
+          "msgtype": "text",
+          "text": { "content": "anyone here" }
+        }
+      }
+    ],
+    "expectedMessages": [
+      {
+        "platform": "dingtalk",
+        "remoteConversationId": "cidGRP",
+        "conversationName": "Dave",
+        "isGroup": true,
+        "remoteSenderId": "u-4",
+        "senderName": "Dave",
+        "remoteMessageId": "s-all",
+        "timestamp": 1700000000000,
+        "text": "anyone here"
+      }
+    ]
+  },
+  {
+    "id": "duplicate-stream-message-ignored",
+    "rules": ["DEDUP-1"],
+    "now": 1700000000000,
+    "config": { "requireMention": true },
+    "expectedAckedCount": 2,
+    "payloads": [
+      {
+        "messageId": "s-dup",
+        "raw": {
+          "senderId": "u-5",
+          "senderNick": "Eve",
+          "conversationType": "1",
+          "conversationId": "cidDM5",
+          "msgtype": "text",
+          "text": { "content": "once" }
+        }
+      },
+      {
+        "messageId": "s-dup",
+        "raw": {
+          "senderId": "u-5",
+          "senderNick": "Eve",
+          "conversationType": "1",
+          "conversationId": "cidDM5",
+          "msgtype": "text",
+          "text": { "content": "once" }
+        }
+      }
+    ],
+    "expectedMessages": [
+      {
+        "platform": "dingtalk",
+        "remoteConversationId": "cidDM5",
+        "conversationName": "Eve",
+        "isGroup": false,
+        "remoteSenderId": "u-5",
+        "senderName": "Eve",
+        "remoteMessageId": "s-dup",
+        "timestamp": 1700000000000,
+        "text": "once"
+      }
+    ]
+  },
+  {
+    "id": "dm-allowlist-denied",
+    "rules": ["policy-dm"],
+    "now": 1700000000000,
+    "config": { "dmPolicy": "allowlist", "allowFrom": ["someone-else"] },
+    "payloads": [
+      {
+        "messageId": "s-blocked",
+        "raw": {
+          "senderId": "u-6",
+          "senderNick": "Mallory",
+          "conversationType": "1",
+          "conversationId": "cidDM6",
+          "msgtype": "text",
+          "text": { "content": "let me in" }
+        }
+      }
+    ],
+    "expectedMessages": []
+  },
+  {
+    "id": "group-policy-disabled",
+    "rules": ["policy-group"],
+    "now": 1700000000000,
+    "config": { "groupPolicy": "disabled", "requireMention": false },
+    "payloads": [
+      {
+        "messageId": "s-gdisabled",
+        "raw": {
+          "senderId": "u-7",
+          "senderNick": "Frank",
+          "conversationType": "2",
+          "conversationId": "cidGRP7",
+          "msgtype": "text",
+          "text": { "content": "hello?" }
+        }
+      }
+    ],
+    "expectedMessages": []
+  },
+  {
+    "id": "picture-media-attached",
+    "rules": ["MEDIA-1", "MEDIA-2"],
+    "now": 1700000000000,
+    "config": { "maxFileSizeMB": 100 },
+    "downloads": {
+      "code-png": {
+        "contentType": "image/png",
+        "bytesHex": "89504e470d0a1a0a000102"
+      }
+    },
+    "payloads": [
+      {
+        "messageId": "s-media",
+        "raw": {
+          "senderId": "u-8",
+          "senderNick": "Grace",
+          "conversationType": "1",
+          "conversationId": "cidDM8",
+          "msgtype": "picture",
+          "content": { "downloadCode": "code-png" }
+        }
+      }
+    ],
+    "expectedMessages": [
+      {
+        "platform": "dingtalk",
+        "remoteConversationId": "cidDM8",
+        "conversationName": "Grace",
+        "isGroup": false,
+        "remoteSenderId": "u-8",
+        "senderName": "Grace",
+        "remoteMessageId": "s-media",
+        "timestamp": 1700000000000,
+        "media": [
+          {
+            "mimeType": "image/png",
+            "filename": "dingtalk_picture.png",
+            "dataHex": "89504e470d0a1a0a000102"
+          }
+        ]
+      }
+    ]
+  }
+]
