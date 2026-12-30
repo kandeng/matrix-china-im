@@ -1,0 +1,176 @@
+[
+  {
+    "id": "text-direct",
+    "rules": ["ID-3", "TS-2", "SANITIZE-6"],
+    "receivedAt": 1700000000000,
+    "raw": {
+      "senderId": "u-basic",
+      "senderNick": "Alice",
+      "conversationType": "1",
+      "conversationId": "cidDM",
+      "msgtype": "text",
+      "text": { "content": "  hello world  " },
+      "streamMessageId": "msg-1",
+      "robotCode": "robot-1"
+    },
+    "expected": {
+      "inbound": {
+        "platform": "dingtalk",
+        "remoteConversationId": "cidDM",
+        "conversationName": "Alice",
+        "isGroup": false,
+        "remoteSenderId": "u-basic",
+        "senderName": "Alice",
+        "remoteMessageId": "msg-1",
+        "timestamp": 1700000000000,
+        "text": "hello world"
+      },
+      "media": []
+    }
+  },
+  {
+    "id": "text-group-mention",
+    "rules": ["ID-3", "GA-2", "SANITIZE-2"],
+    "receivedAt": 1700000000000,
+    "raw": {
+      "senderId": "u2",
+      "senderStaffId": "staff-2",
+      "senderNick": "Bob",
+      "conversationType": "2",
+      "conversationId": "cidGRP",
+      "conversationTitle": "Team  Chat",
+      "msgtype": "text",
+      "text": { "content": "hi bot" },
+      "atUsers": [{ "dingtalkId": "robot-1" }],
+      "streamMessageId": "msg-2",
+      "robotCode": "robot-1"
+    },
+    "expected": {
+      "inbound": {
+        "platform": "dingtalk",
+        "remoteConversationId": "cidGRP",
+        "conversationName": "Team Chat",
+        "isGroup": true,
+        "remoteSenderId": "staff-2",
+        "senderName": "Bob",
+        "remoteMessageId": "msg-2",
+        "timestamp": 1700000000000,
+        "text": "hi bot"
+      },
+      "media": []
+    }
+  },
+  {
+    "id": "group-no-title-falls-back-to-sender",
+    "rules": ["ID-3", "SANITIZE-7"],
+    "receivedAt": 1700000000000,
+    "raw": {
+      "senderId": "u-e",
+      "senderNick": "Eve",
+      "conversationType": "2",
+      "conversationId": "cidG2",
+      "msgtype": "text",
+      "text": { "content": "ping" },
+      "streamMessageId": "msg-g2"
+    },
+    "expected": {
+      "inbound": {
+        "platform": "dingtalk",
+        "remoteConversationId": "cidG2",
+        "conversationName": "Eve",
+        "isGroup": true,
+        "remoteSenderId": "u-e",
+        "senderName": "Eve",
+        "remoteMessageId": "msg-g2",
+        "timestamp": 1700000000000,
+        "text": "ping"
+      },
+      "media": []
+    }
+  },
+  {
+    "id": "sender-id-precedence-userid",
+    "rules": ["ID-1"],
+    "receivedAt": 1700000000000,
+    "raw": {
+      "senderId": "s-base",
+      "senderUserid": "s-lower",
+      "senderUserId": "s-upper",
+      "senderNick": "Dan",
+      "conversationType": "1",
+      "conversationId": "cidP",
+      "msgtype": "text",
+      "text": { "content": "x" },
+      "streamMessageId": "msg-p"
+    },
+    "expected": {
+      "inbound": {
+        "platform": "dingtalk",
+        "remoteConversationId": "cidP",
+        "conversationName": "Dan",
+        "isGroup": false,
+        "remoteSenderId": "s-upper",
+        "senderName": "Dan",
+        "remoteMessageId": "msg-p",
+        "timestamp": 1700000000000,
+        "text": "x"
+      },
+      "media": []
+    }
+  },
+  {
+    "id": "sanitize-name-control-and-brackets",
+    "rules": ["SANITIZE-1", "SANITIZE-6"],
+    "receivedAt": 1700000000000,
+    "raw": {
+      "senderId": "u-s",
+      "senderNick": "Ali\u0000ce[admin]",
+      "conversationType": "1",
+      "conversationId": "cidS",
+      "msgtype": "text",
+      "text": { "content": "hey" },
+      "streamMessageId": "msg-s"
+    },
+    "expected": {
+      "inbound": {
+        "platform": "dingtalk",
+        "remoteConversationId": "cidS",
+        "conversationName": "Aliceadmin",
+        "isGroup": false,
+        "remoteSenderId": "u-s",
+        "senderName": "Aliceadmin",
+        "remoteMessageId": "msg-s",
+        "timestamp": 1700000000000,
+        "text": "hey"
+      },
+      "media": []
+    }
+  },
+  {
+    "id": "message-id-and-timestamp-fallback",
+    "rules": ["TS-2"],
+    "receivedAt": 1700000000000,
+    "raw": {
+      "senderId": "u-f",
+      "senderNick": "Frank",
+      "conversationType": "1",
+      "conversationId": "cidF",
+      "msgtype": "text",
+      "text": { "content": "yo" }
+    },
+    "expected": {
+      "inbound": {
+        "platform": "dingtalk",
+        "remoteConversationId": "cidF",
+        "conversationName": "Frank",
+        "isGroup": false,
+        "remoteSenderId": "u-f",
+        "senderName": "Frank",
+        "remoteMessageId": "cidF_1700000000000",
+        "timestamp": 1700000000000,
+        "text": "yo"
+      },
+      "media": []
+    }
+  }
+]

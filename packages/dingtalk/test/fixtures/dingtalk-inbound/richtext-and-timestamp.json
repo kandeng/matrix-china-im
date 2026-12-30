@@ -1,0 +1,100 @@
+[
+  {
+    "id": "richtext-mixed-text-and-images",
+    "rules": ["CARD-1", "MEDIA-4"],
+    "receivedAt": 1700000000000,
+    "raw": {
+      "senderId": "u10",
+      "senderNick": "Judy",
+      "conversationType": "1",
+      "conversationId": "cidRT",
+      "msgtype": "richText",
+      "content": {
+        "richText": [
+          { "type": "text", "text": "Line1" },
+          { "type": "picture", "downloadCode": "dc-img1" },
+          { "type": "text", "text": "Line2" },
+          { "type": "picture", "pictureDownloadCode": "dc-img2" },
+          { "type": "at", "userId": "robot-1" }
+        ]
+      },
+      "streamMessageId": "msg-10"
+    },
+    "expected": {
+      "inbound": {
+        "platform": "dingtalk",
+        "remoteConversationId": "cidRT",
+        "conversationName": "Judy",
+        "isGroup": false,
+        "remoteSenderId": "u10",
+        "senderName": "Judy",
+        "remoteMessageId": "msg-10",
+        "timestamp": 1700000000000,
+        "text": "Line1\nLine2"
+      },
+      "media": [
+        { "downloadCode": "dc-img1", "msgType": "picture" },
+        { "downloadCode": "dc-img2", "msgType": "picture" }
+      ]
+    }
+  },
+  {
+    "id": "richtext-elements-as-json-string",
+    "rules": ["CARD-1"],
+    "receivedAt": 1700000000000,
+    "raw": {
+      "senderId": "u11",
+      "senderNick": "Kim",
+      "conversationType": "1",
+      "conversationId": "cidRT2",
+      "msgtype": "richText",
+      "content": {
+        "richText": "[{\"type\":\"text\",\"text\":\"hello\"},{\"type\":\"picture\",\"downloadCode\":\"dc-x\"}]"
+      },
+      "streamMessageId": "msg-11"
+    },
+    "expected": {
+      "inbound": {
+        "platform": "dingtalk",
+        "remoteConversationId": "cidRT2",
+        "conversationName": "Kim",
+        "isGroup": false,
+        "remoteSenderId": "u11",
+        "senderName": "Kim",
+        "remoteMessageId": "msg-11",
+        "timestamp": 1700000000000,
+        "text": "hello"
+      },
+      "media": [{ "downloadCode": "dc-x", "msgType": "picture" }]
+    }
+  },
+  {
+    "id": "timestamp-prefers-remote-createAt",
+    "rules": ["TS-2"],
+    "receivedAt": 1700000000000,
+    "raw": {
+      "senderId": "u9",
+      "senderNick": "Ivy",
+      "conversationType": "1",
+      "conversationId": "cidT",
+      "msgtype": "text",
+      "text": { "content": "t" },
+      "streamMessageId": "msg-9",
+      "createAt": 1699999999000
+    },
+    "expected": {
+      "inbound": {
+        "platform": "dingtalk",
+        "remoteConversationId": "cidT",
+        "conversationName": "Ivy",
+        "isGroup": false,
+        "remoteSenderId": "u9",
+        "senderName": "Ivy",
+        "remoteMessageId": "msg-9",
+        "timestamp": 1699999999000,
+        "text": "t"
+      },
+      "media": []
+    }
+  }
+]

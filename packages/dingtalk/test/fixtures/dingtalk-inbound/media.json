@@ -1,0 +1,187 @@
+[
+  {
+    "id": "audio-recognition-text-plus-media",
+    "rules": ["MEDIA-4", "TS-2"],
+    "receivedAt": 1700000000000,
+    "raw": {
+      "senderId": "u3",
+      "senderNick": "Carol",
+      "conversationType": "1",
+      "conversationId": "cidA",
+      "msgtype": "audio",
+      "content": {
+        "downloadCode": "dc-audio",
+        "duration": 5,
+        "recognition": "  yes please  "
+      },
+      "streamMessageId": "msg-3"
+    },
+    "expected": {
+      "inbound": {
+        "platform": "dingtalk",
+        "remoteConversationId": "cidA",
+        "conversationName": "Carol",
+        "isGroup": false,
+        "remoteSenderId": "u3",
+        "senderName": "Carol",
+        "remoteMessageId": "msg-3",
+        "timestamp": 1700000000000,
+        "text": "yes please"
+      },
+      "media": [
+        {
+          "downloadCode": "dc-audio",
+          "msgType": "audio",
+          "duration": 5,
+          "recognition": "  yes please  "
+        }
+      ]
+    }
+  },
+  {
+    "id": "picture-no-text",
+    "rules": ["MEDIA-4"],
+    "receivedAt": 1700000000000,
+    "raw": {
+      "senderId": "u4",
+      "senderNick": "Dave",
+      "conversationType": "1",
+      "conversationId": "cidPic",
+      "msgtype": "picture",
+      "content": { "downloadCode": "dc-pic" },
+      "streamMessageId": "msg-4"
+    },
+    "expected": {
+      "inbound": {
+        "platform": "dingtalk",
+        "remoteConversationId": "cidPic",
+        "conversationName": "Dave",
+        "isGroup": false,
+        "remoteSenderId": "u4",
+        "senderName": "Dave",
+        "remoteMessageId": "msg-4",
+        "timestamp": 1700000000000
+      },
+      "media": [{ "downloadCode": "dc-pic", "msgType": "picture" }]
+    }
+  },
+  {
+    "id": "picture-fallback-download-code",
+    "rules": ["MEDIA-4"],
+    "receivedAt": 1700000000000,
+    "raw": {
+      "senderId": "u5",
+      "senderNick": "Erin",
+      "conversationType": "1",
+      "conversationId": "cidPic2",
+      "msgtype": "picture",
+      "content": { "pictureDownloadCode": "dc-pic2" },
+      "streamMessageId": "msg-5"
+    },
+    "expected": {
+      "inbound": {
+        "platform": "dingtalk",
+        "remoteConversationId": "cidPic2",
+        "conversationName": "Erin",
+        "isGroup": false,
+        "remoteSenderId": "u5",
+        "senderName": "Erin",
+        "remoteMessageId": "msg-5",
+        "timestamp": 1700000000000
+      },
+      "media": [{ "downloadCode": "dc-pic2", "msgType": "picture" }]
+    }
+  },
+  {
+    "id": "video-duration",
+    "rules": ["MEDIA-4"],
+    "receivedAt": 1700000000000,
+    "raw": {
+      "senderId": "u6",
+      "senderNick": "Fay",
+      "conversationType": "1",
+      "conversationId": "cidVid",
+      "msgtype": "video",
+      "content": { "videoDownloadCode": "dc-vid", "duration": 12 },
+      "streamMessageId": "msg-6"
+    },
+    "expected": {
+      "inbound": {
+        "platform": "dingtalk",
+        "remoteConversationId": "cidVid",
+        "conversationName": "Fay",
+        "isGroup": false,
+        "remoteSenderId": "u6",
+        "senderName": "Fay",
+        "remoteMessageId": "msg-6",
+        "timestamp": 1700000000000
+      },
+      "media": [{ "downloadCode": "dc-vid", "msgType": "video", "duration": 12 }]
+    }
+  },
+  {
+    "id": "file-name-and-size",
+    "rules": ["MEDIA-4"],
+    "receivedAt": 1700000000000,
+    "raw": {
+      "senderId": "u7",
+      "senderNick": "Gus",
+      "conversationType": "1",
+      "conversationId": "cidFile",
+      "msgtype": "file",
+      "content": {
+        "downloadCode": "dc-file",
+        "fileName": "report.pdf",
+        "fileSize": 2048
+      },
+      "streamMessageId": "msg-7"
+    },
+    "expected": {
+      "inbound": {
+        "platform": "dingtalk",
+        "remoteConversationId": "cidFile",
+        "conversationName": "Gus",
+        "isGroup": false,
+        "remoteSenderId": "u7",
+        "senderName": "Gus",
+        "remoteMessageId": "msg-7",
+        "timestamp": 1700000000000
+      },
+      "media": [
+        {
+          "downloadCode": "dc-file",
+          "msgType": "file",
+          "fileName": "report.pdf",
+          "fileSize": 2048
+        }
+      ]
+    }
+  },
+  {
+    "id": "content-as-json-string",
+    "rules": ["MEDIA-4"],
+    "receivedAt": 1700000000000,
+    "raw": {
+      "senderId": "u8",
+      "senderNick": "Hal",
+      "conversationType": "1",
+      "conversationId": "cidStr",
+      "msgtype": "picture",
+      "content": "{\"downloadCode\":\"dc-str\"}",
+      "streamMessageId": "msg-8"
+    },
+    "expected": {
+      "inbound": {
+        "platform": "dingtalk",
+        "remoteConversationId": "cidStr",
+        "conversationName": "Hal",
+        "isGroup": false,
+        "remoteSenderId": "u8",
+        "senderName": "Hal",
+        "remoteMessageId": "msg-8",
+        "timestamp": 1700000000000
+      },
+      "media": [{ "downloadCode": "dc-str", "msgType": "picture" }]
+    }
+  }
+]

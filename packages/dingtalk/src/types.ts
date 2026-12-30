@@ -81,6 +81,13 @@ export interface DingtalkRawMessage {
   atUsers?: Array<{ dingtalkId: string }>;
   /** Robot code (the app clientId). */
   robotCode?: string;
+  /**
+   * Server-side create time in ms since epoch (present on most robot payloads).
+   * Feeds core `resolveInboundTimestamp` (AMSS TS-2); absent -> local receive time.
+   */
+  createAt?: number;
+  /** Group conversation title (present on group messages). */
+  conversationTitle?: string;
 }
 
 /**
