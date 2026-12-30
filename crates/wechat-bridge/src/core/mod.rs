@@ -1,0 +1,18 @@
+//! Native Rust projection of the shared AMSS core (`packages/core`).
+//!
+//! Every function here is pure and deterministic and mirrors its TypeScript
+//! twin exactly. Behavioural parity is enforced by `tests/conformance.rs`, which
+//! asserts the SAME golden JSON fixtures under
+//! `packages/core/test/fixtures/{ids,timestamps,sanitize,group-admission,sender-prefix,pacing,media,media-failure,card}/*.json`.
+
+pub mod card;
+pub mod group_admission;
+pub mod ids;
+pub mod media;
+pub mod media_failure;
+pub mod pacing;
+pub mod relates;
+pub mod sanitize;
+pub mod sender_prefix;
+pub mod timestamps;
+pub mod types;

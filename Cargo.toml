@@ -10,12 +10,13 @@ repository = "https://github.com/kandeng/matrix-china-im"
 authors = ["Kan Deng and matrix-china-im contributors"]
 
 [workspace.dependencies]
-tokio = { version = "1", features = ["full"] }
+# Batch A (Rust core parity) deps only. Runtime deps (tokio, anyhow, thiserror,
+# tracing, matrix-sdk, axum, rusqlite) are added back at Batch B/C/E when the
+# persistence, appservice server and adapter land, so the workspace stays warning-clean.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-anyhow = "1"
-thiserror = "1"
-tracing = "0.1"
+# NFKC normalization for AMSS SANITIZE-3 (parity with TS String.normalize("NFKC")).
+unicode-normalization = "0.1"
 # Pinned EXACT (=semver) at M4 per docs/wechat-crates-pins.md (DESIGN.md D.3.1):
 # matrix-sdk-appservice = "=0.x.y"
 # agent-wechat / wechat-hub crates       = "=x.y.z"
