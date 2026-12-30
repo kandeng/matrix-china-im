@@ -33,3 +33,9 @@ export * from "./ws-protocol.js";
 export * from "./inbound-media.js";
 // Inbound normalization -> core InboundMessage.
 export * from "./inbound.js";
+// Native WS reply media (base64 image items from decoded bytes).
+export * from "./ws-media.js";
+// In-turn streaming reply context (register -> placeholder -> chunks -> finish).
+export * from "./reply-context.js";
+// Proactive outbound send (markdown chunking + native media) -> core SendResult.
+export * from "./outbound.js";
