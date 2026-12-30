@@ -39,3 +39,7 @@ export * from "./ws-media.js";
 export * from "./reply-context.js";
 // Proactive outbound send (markdown chunking + native media) -> core SendResult.
 export * from "./outbound.js";
+// WS transport port + live WSClient wrapper (injectable clientFactory).
+export * from "./transport.js";
+// Inbound media download + AES decrypt + core MEDIA-1/2 gating.
+export * from "./inbound-download.js";
