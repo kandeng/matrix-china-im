@@ -1,0 +1,51 @@
+[
+  {
+    "id": "under-limit-single-chunk",
+    "rules": ["chunk-1"],
+    "text": "hello world",
+    "limit": 4000,
+    "expected": ["hello world"]
+  },
+  {
+    "id": "two-blocks-fit-together",
+    "rules": ["chunk-2"],
+    "text": "a\n\nb",
+    "limit": 10,
+    "expected": ["a\n\nb"]
+  },
+  {
+    "id": "two-blocks-split-on-limit",
+    "rules": ["chunk-2"],
+    "text": "aaaa\n\nbbbb",
+    "limit": 6,
+    "expected": ["aaaa", "bbbb"]
+  },
+  {
+    "id": "oversized-block-split-by-lines",
+    "rules": ["chunk-3"],
+    "text": "aaaa\nbbbb",
+    "limit": 5,
+    "expected": ["aaaa", "bbbb"]
+  },
+  {
+    "id": "oversized-line-hard-split",
+    "rules": ["chunk-4"],
+    "text": "abcdefghij",
+    "limit": 4,
+    "expected": ["abcd", "efgh", "ij"]
+  },
+  {
+    "id": "code-fence-blank-line-stays-in-block",
+    "rules": ["chunk-5"],
+    "text": "```\ncode\n\nstill code\n```\n\nafter",
+    "limit": 24,
+    "expected": ["```\ncode\n\nstill code\n```", "after"]
+  },
+  {
+    "id": "non-positive-limit-is-passthrough",
+    "rules": ["chunk-6"],
+    "text": "anything at all",
+    "limit": 0,
+    "expected": ["anything at all"]
+  }
+]

@@ -1,0 +1,126 @@
+[
+  {
+    "id": "detect-image-by-ext",
+    "rules": ["MEDIA-4"],
+    "kind": "detectMediaType",
+    "input": "photo.PNG",
+    "expected": "image"
+  },
+  {
+    "id": "detect-voice-by-ext",
+    "rules": ["MEDIA-4"],
+    "kind": "detectMediaType",
+    "input": "note.opus",
+    "expected": "voice"
+  },
+  {
+    "id": "detect-video-by-ext",
+    "rules": ["MEDIA-4"],
+    "kind": "detectMediaType",
+    "input": "clip.mp4",
+    "expected": "video"
+  },
+  {
+    "id": "detect-file-by-unknown-ext",
+    "rules": ["MEDIA-4"],
+    "kind": "detectMediaType",
+    "input": "report.pdf",
+    "expected": "file"
+  },
+  {
+    "id": "content-type-image",
+    "rules": ["MEDIA-4"],
+    "kind": "detectMediaTypeFromContentType",
+    "input": "image/jpeg; charset=binary",
+    "expected": "image"
+  },
+  {
+    "id": "content-type-null",
+    "rules": ["MEDIA-4"],
+    "kind": "detectMediaTypeFromContentType",
+    "input": null,
+    "expected": "file"
+  },
+  {
+    "id": "mime-to-type-audio",
+    "rules": ["MEDIA-4"],
+    "kind": "mediaTypeForMime",
+    "input": "audio/mpeg",
+    "expected": "voice"
+  },
+  {
+    "id": "ext-from-content-type",
+    "rules": ["MEDIA-4"],
+    "kind": "getExtensionFromContentType",
+    "input": "video/quicktime",
+    "expected": ".mov"
+  },
+  {
+    "id": "ext-from-unknown-content-type",
+    "rules": ["MEDIA-4"],
+    "kind": "getExtensionFromContentType",
+    "input": "application/zip",
+    "expected": ""
+  },
+  {
+    "id": "msgkey-image",
+    "rules": ["MEDIA-4"],
+    "kind": "getMsgKeyForMediaType",
+    "input": "image",
+    "expected": "sampleImageMsg"
+  },
+  {
+    "id": "msgkey-file",
+    "rules": ["MEDIA-4"],
+    "kind": "getMsgKeyForMediaType",
+    "input": "file",
+    "expected": "sampleFile"
+  },
+  {
+    "id": "msgparam-image",
+    "rules": ["MEDIA-4"],
+    "kind": "buildMediaMsgParam",
+    "mediaId": "m1",
+    "mediaType": "image",
+    "expected": "{\"photoURL\":\"m1\"}"
+  },
+  {
+    "id": "msgparam-file-with-name",
+    "rules": ["MEDIA-4"],
+    "kind": "buildMediaMsgParam",
+    "mediaId": "m2",
+    "mediaType": "file",
+    "fileName": "a.pdf",
+    "expected": "{\"mediaId\":\"m2\",\"fileName\":\"a.pdf\",\"fileType\":\"file\"}"
+  },
+  {
+    "id": "gate-sniffed-png-is-image",
+    "rules": ["MEDIA-2", "MEDIA-4"],
+    "kind": "resolveOutboundMediaType",
+    "dataHex": "89504e470d0a1a0a",
+    "mimeType": "application/octet-stream",
+    "filename": "mislabelled.bin",
+    "maxBytes": 1048576,
+    "expected": { "ok": true, "mediaType": "image", "mime": "image/png", "size": 8 }
+  },
+  {
+    "id": "gate-oversize-rejected",
+    "rules": ["MEDIA-1", "CAP-2"],
+    "kind": "resolveOutboundMediaType",
+    "dataHex": "89504e470d0a1a0a",
+    "mimeType": "image/png",
+    "filename": "big.png",
+    "maxBytes": 4,
+    "expected": { "ok": false, "error": "oversize" }
+  },
+  {
+    "id": "gate-unknown-bytes-fall-back-to-claim",
+    "rules": ["MEDIA-2"],
+    "kind": "resolveOutboundMediaType",
+    "dataHex": "000102",
+    "mimeType": "application/pdf",
+    "filename": "doc.pdf",
+    "maxBytes": 1048576,
+    "expected": { "ok": true, "mediaType": "file", "mime": "application/pdf", "size": 3 }
+  }
+]
