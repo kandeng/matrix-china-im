@@ -14,7 +14,13 @@
 //! axum `PUT /_matrix/app/v1/transactions/{txnId}` receiver (E.1 fallback, since
 //! `matrix-sdk-appservice` is UNPUBLISHED), the injectable `MatrixClient` port +
 //! offline fake, and the media (MXC + ffmpeg) helpers.
+//!
+//! The `adapter` module is the Part D WeChat backend seam (D.2.1/D.3.1): the
+//! injectable `WechatBackend` port + synthetic fake (since `wechat-hub` is
+//! UNPUBLISHED), inbound normalization to `InboundMessage`, the 15-minute catch-up
+//! window, the ephemeral QR-login PNG lifecycle, and the media-cache janitor.
 
+pub mod adapter;
 pub mod core;
 pub mod matrix;
 pub mod persist;
