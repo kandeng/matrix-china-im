@@ -40,6 +40,7 @@ use matrix_china_wechat::core::registration::{
 };
 use matrix_china_wechat::core::types::Platform;
 use matrix_china_wechat::matrix::events::MatrixEvent;
+use matrix_china_wechat::matrix::live_client::LiveMatrixClient;
 use matrix_china_wechat::matrix::receiver::{router, OutboundHandler, Receiver, ReceiverConfig};
 use matrix_china_wechat::persist::sqlite::SqliteMappingStore;
 use matrix_china_wechat::persist::store::PortalRow;
@@ -120,6 +121,14 @@ async fn main() -> ExitCode {
     };
     let app = router(receiver).merge(health_router(health_state));
 
+    // M5 (Part L, D.3.1 option A): the live, Synapse-backed Matrix client is
+    // constructed ONLY behind the EXPERIMENTAL personal-WeChat gate AND an
+    // explicit `WECHAT_MATRIX_LIVE=1` opt-in. The default boot stays fully
+    // offline (no homeserver calls); a live inbound loop would drive this client
+    // once a supervised personal-WeChat backend is attached. Outbound
+    // (Matrix->WeChat) remains disabled regardless.
+    let _live_client = maybe_build_live_client(&cfg).await;
+
     let listener = match tokio::net::TcpListener::bind(&cfg.bind_addr).await {
         Ok(listener) => listener,
         Err(err) => {
@@ -198,6 +207,39 @@ fn write_registration(path: &Path) -> Result<(), Box<dyn std::error::Error>> {
     );
     println!("  NOTE: as_token/hs_token were randomly minted; set WECHAT_AS_TOKEN/WECHAT_HS_TOKEN to match.");
     Ok(())
+}
+
+/// Build the live, Synapse-backed [`LiveMatrixClient`] ONLY when the EXPERIMENTAL
+/// personal-WeChat gate is ON and the operator explicitly opted in with
+/// `WECHAT_MATRIX_LIVE=1`. The base URL comes from `WECHAT_HOMESERVER_URL`
+/// (default `http://127.0.0.1:8008`). Returns [`None`] (staying fully offline) in
+/// every other case, and on any init error logs and continues offline rather than
+/// aborting the AS receiver boot.
+async fn maybe_build_live_client(cfg: &BridgeConfig) -> Option<Arc<LiveMatrixClient>> {
+    if !cfg.allow_personal_wechat {
+        return None;
+    }
+    let opted_in = std::env::var("WECHAT_MATRIX_LIVE")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    if !opted_in {
+        eprintln!("  live Matrix client OFF (set WECHAT_MATRIX_LIVE=1 to enable; EXPERIMENTAL).");
+        return None;
+    }
+    let base =
+        std::env::var("WECHAT_HOMESERVER_URL").unwrap_or_else(|_| "http://127.0.0.1:8008".into());
+    match LiveMatrixClient::from_homeserver_str(&base, cfg.as_token.clone()).await {
+        Ok(client) => {
+            eprintln!(
+                "  live Matrix client ENABLED -> {base} (EXPERIMENTAL; outbound still disabled)."
+            );
+            Some(Arc::new(client))
+        }
+        Err(err) => {
+            eprintln!("  live Matrix client init FAILED ({err}); continuing OFFLINE.");
+            None
+        }
+    }
 }
 
 /// Outbound (Matrix→WeChat) is DISABLED: with `allow_personal_wechat` off there is

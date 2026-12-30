@@ -37,6 +37,13 @@ getrandom = { workspace = true }
 tokio = { workspace = true }
 axum = { workspace = true }
 async-trait = { workspace = true }
+# Batch A (M5): live Synapse-backed `LiveMatrixClient` over the matrix-sdk Client
+# backbone (shared reqwest + homeserver URL); AS writes use the as_token +
+# `?user_id=` impersonation override. Pinned EXACT in the workspace (D.3.1).
+matrix-sdk = { workspace = true }
+# Shared `reqwest` handle from the matrix-sdk backbone drives the AS CS-API calls
+# (Batch A). default-features off; rustls enabled transitively via matrix-sdk.
+reqwest = { workspace = true }
 
 [dev-dependencies]
 # Cross-language conformance loader + #[cfg(test)] unit vectors + hermetic temp dirs.

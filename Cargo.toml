@@ -32,9 +32,30 @@ getrandom = "0.4"
 # port so a Synapse-backed impl (Batch E) and the offline fake share one shape.
 # Batch E (main.rs boot harness): `net` binds the AS receiver TcpListener for
 # `axum::serve`; `signal` drives graceful Ctrl-C shutdown.
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "net", "signal"] }
+# Batch A (M5 LiveMatrixClient): `time` drives the retry/backoff sleeps on
+# transient (429/5xx/connect) homeserver failures.
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "net", "signal", "time"] }
 axum = "0.8"
 async-trait = "0.1"
+# Batch A (M5, Part L/E.1): the mature `matrix-sdk` Client is the backbone of the
+# live `LiveMatrixClient` behind the `MatrixClient` port (DESIGN.md D.3.1 option A).
+# `matrix-sdk-appservice` is UNPUBLISHED, so we do NOT use its typed single-user /
+# sync-dependent Room APIs for appservice work: instead we reuse the Client's
+# shared `reqwest` handle (`http_client().raw()`) + homeserver URL and issue the
+# AS CS-API calls ourselves with `Authorization: Bearer <as_token>` and the
+# `?user_id=<ghost>` impersonation override (namespaced ghosts). Pinned EXACT
+# (=semver, docs/wechat-crates-pins.md). `default-features = false` drops the heavy
+# e2e-encryption + sqlite state store we never use as an appservice; only the TLS
+# backend (`rustls-aws-lc-rs` -> `reqwest/rustls`) is enabled. The loopback Synapse
+# smoke runs plain http, so no native-tls/openssl is pulled into the workspace.
+matrix-sdk = { version = "=0.21.0", default-features = false, features = ["rustls-aws-lc-rs"] }
+# Batch A (M5): `LiveMatrixClient` issues the AS CS-API calls over the shared
+# `reqwest` handle exposed by the matrix-sdk backbone (`http_client().raw()`), so
+# `reqwest` is a direct dep too. `default-features = false` avoids native-tls/
+# openssl; the `rustls` backend is enabled transitively by matrix-sdk's
+# `rustls-aws-lc-rs` (feature-unified to the same reqwest 0.13 in the graph).
+# `json` powers `.json(&body)`; `query` powers `.query(&[("user_id", ghost)])`.
+reqwest = { version = "0.13", default-features = false, features = ["json", "query"] }
 # Test-only: hermetic temp dirs/files for the SQLite + custody-journal parity tests.
 tempfile = "3"
 # Test-only: `tower::ServiceExt::oneshot` drives the axum receiver over an
