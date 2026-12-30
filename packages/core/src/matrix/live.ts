@@ -54,6 +54,17 @@ function isUserInUse(err: unknown): boolean {
  * at the boundary.
  */
 function buildIntent(client: BotSdkMatrixClient, userId: string): IntentLike {
+  // masb-Intent parity: the inbound pipeline INVITES a ghost but Synapse does not
+  // auto-join an invited user, and `sendEvent`/`sendStateEvent` require
+  // membership=join. So join the intent's user to the room before any write
+  // (idempotent; cached per intent to avoid a redundant round-trip per event).
+  const joined = new Set<string>();
+  const ensureJoined = async (roomId: string): Promise<void> => {
+    if (joined.has(roomId)) return;
+    await client.joinRoom(roomId);
+    joined.add(roomId);
+  };
+
   const matrixClient: BotMatrixClientLike = {
     getUserProfile: (u: string) => client.getUserProfile(u),
     getRoomMembers: async (roomId: string) => {
@@ -88,12 +99,14 @@ function buildIntent(client: BotSdkMatrixClient, userId: string): IntentLike {
     createRoom: async (opts) => ({
       room_id: await client.createRoom(opts.options as never),
     }),
-    sendEvent: async (roomId, type, content) => ({
-      event_id: await client.sendEvent(roomId, type, content),
-    }),
-    sendStateEvent: async (roomId, type, skey, content) => ({
-      event_id: await client.sendStateEvent(roomId, type, skey, content),
-    }),
+    sendEvent: async (roomId, type, content) => {
+      await ensureJoined(roomId);
+      return { event_id: await client.sendEvent(roomId, type, content) };
+    },
+    sendStateEvent: async (roomId, type, skey, content) => {
+      await ensureJoined(roomId);
+      return { event_id: await client.sendStateEvent(roomId, type, skey, content) };
+    },
     // bot-sdk arg order is (userId, roomId).
     invite: async (roomId, target) => client.inviteUser(target, roomId),
     setDisplayName: async (name) => client.setDisplayName(name),

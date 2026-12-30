@@ -346,7 +346,7 @@ export class AppserviceRunner {
       return;
     }
     const txnId = decodeURIComponent(match[1]);
-    const accessToken = url.searchParams.get("access_token") ?? "";
+    const accessToken = extractHsToken(req, url);
     let raw: unknown;
     try {
       raw = JSON.parse(await readBody(req));
@@ -396,4 +396,22 @@ function readBody(req: IncomingMessage): Promise<string> {
     req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
     req.on("error", reject);
   });
+}
+
+/**
+ * Resolve the presented `hs_token` from EITHER the legacy `?access_token=` query
+ * param OR the `Authorization: Bearer <hs_token>` header (MSC2684). Synapse 1.157+
+ * authenticates appservice requests via the header; older homeservers (and this
+ * repo's own synthetic `putTransaction` probes) use the query param. Accepting both
+ * keeps the receiver portable across homeserver versions.
+ */
+function extractHsToken(req: IncomingMessage, url: URL): string {
+  const fromQuery = url.searchParams.get("access_token");
+  if (fromQuery) return fromQuery;
+  const auth = req.headers["authorization"];
+  if (typeof auth === "string") {
+    const m = /^Bearer\s+(.+)$/i.exec(auth.trim());
+    if (m) return m[1].trim();
+  }
+  return "";
 }

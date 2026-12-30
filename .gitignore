@@ -11,6 +11,8 @@ deploy/env/*.env
 registration.yaml
 registration-*.yaml
 deploy/synapse/registration*.yaml
+deploy/harness/.admin-token
+deploy/harness/state/
 *.sqlite3
 *.sqlite3-*
 

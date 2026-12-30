@@ -288,7 +288,13 @@ export class MatrixToRemoteHandler implements OutboundHandler {
   handle(portal: PortalRow, event: MatrixEvent): void {
     const task = this.map(portal, event)
       .then((out) => {
-        if (out) this.dispatcher.enqueue(portal.platform, portal.remoteConversationId, out);
+        if (out) {
+          this.dispatcher.enqueue(
+            portal.platform,
+            portal.remoteConversationId,
+            encodeOutboundPayload(out),
+          );
+        }
       })
       .catch(() => {
         // A mapping failure drops the event; the transaction is already ACKed 200.
@@ -353,6 +359,60 @@ export class MatrixToRemoteHandler implements OutboundHandler {
 }
 
 /// ---------------------------------------------------------------------------
+/// Outbound wire codec (JSON-safe binary media).
+/// ---------------------------------------------------------------------------
+
+/**
+ * An {@link OutboundMessage} whose binary media `data` is base64-encoded, so it
+ * survives the durable outbox's `JSON.stringify` -> `JSON.parse` round-trip. A
+ * `Uint8Array`/`Buffer` does NOT: `JSON.stringify` turns it into an index-keyed
+ * object (`{"0":137,...}`) or `{"type":"Buffer","data":[...]}`, which rehydrates
+ * as a plain object with no `byteLength` — breaking the adapter's media gate.
+ */
+export type OutboundWire = Omit<OutboundMessage, "media"> & {
+  media?: Array<Omit<MediaAttachment, "data"> & { data: string }>;
+};
+
+/** Base64-encode binary bytes (Node `Buffer` is available in every runtime here). */
+function bytesToBase64(data: Uint8Array): string {
+  return Buffer.from(data).toString("base64");
+}
+
+/**
+ * Rehydrate media bytes from the wire form. Tolerates the base64 string produced
+ * by {@link encodeOutboundPayload}, a raw `Uint8Array`, a number array, or a
+ * serialized Node `Buffer` (`{type:"Buffer",data:[...]}`) for robustness.
+ */
+function base64ToBytes(value: unknown): Uint8Array {
+  if (typeof value === "string") return new Uint8Array(Buffer.from(value, "base64"));
+  if (value instanceof Uint8Array) return value;
+  if (Array.isArray(value)) return Uint8Array.from(value as number[]);
+  if (value && typeof value === "object" && Array.isArray((value as { data?: unknown }).data)) {
+    return Uint8Array.from((value as { data: number[] }).data);
+  }
+  return new Uint8Array(0);
+}
+
+/** Encode an {@link OutboundMessage} into its JSON-safe {@link OutboundWire} form. */
+export function encodeOutboundPayload(out: OutboundMessage): OutboundWire {
+  if (!out.media || out.media.length === 0) return out as unknown as OutboundWire;
+  return {
+    ...out,
+    media: out.media.map((m) => ({ ...m, data: bytesToBase64(m.data) })),
+  };
+}
+
+/** Decode a drained {@link OutboundWire} payload back into an {@link OutboundMessage}. */
+export function decodeOutboundPayload(wire: unknown): OutboundMessage {
+  const w = wire as OutboundWire;
+  if (!w || !Array.isArray(w.media)) return wire as OutboundMessage;
+  return {
+    ...w,
+    media: w.media.map((m) => ({ ...m, data: base64ToBytes(m.data) })),
+  } as OutboundMessage;
+}
+
+/// ---------------------------------------------------------------------------
 /// Adapter sender (G.2 step 7 drain target).
 /// ---------------------------------------------------------------------------
 
@@ -374,7 +434,7 @@ export function createAdapterSender(
 ): (payload: unknown) => Promise<SendResult> {
   const now = opts.now ?? (() => Date.now());
   return async (raw: unknown): Promise<SendResult> => {
-    const out = raw as OutboundMessage;
+    const out = decodeOutboundPayload(raw);
     try {
       const res = await adapter.send(out);
       if (res.ok && res.remoteMessageId && opts.dedup) {

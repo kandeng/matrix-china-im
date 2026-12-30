@@ -253,4 +253,46 @@ describe("AppserviceRunner HTTP surface", () => {
       await runner.stop();
     }
   });
+
+  it("accepts the hs_token via the Authorization: Bearer header (MSC2684)", async () => {
+    // Synapse 1.157+ presents the hs_token in the Authorization header with NO
+    // `?access_token=` query param; the receiver must accept either source.
+    const store = seededStore();
+    const handler = new RecordingHandler();
+    const runner = new AppserviceRunner({ cfg: cfg(), store, handler, dedupCap: 16 });
+    const port = await runner.start(0);
+    const base = `http://127.0.0.1:${port}/_matrix/app/v1/transactions`;
+    const bodyText = JSON.stringify({
+      events: [
+        {
+          event_id: "$h1",
+          type: "m.room.message",
+          room_id: "!bridged:localhost",
+          sender: "@alice:localhost",
+          content: { msgtype: "m.text", body: "hi" },
+        },
+      ],
+    });
+    try {
+      // Correct token in the header, no query param → 200 + dispatch.
+      const ok = await fetch(`${base}/hdr-ok`, {
+        method: "PUT",
+        headers: { authorization: "Bearer hs-secret" },
+        body: bodyText,
+      });
+      expect(ok.status).toBe(200);
+      expect(handler.recorded).toHaveLength(1);
+
+      // Wrong token in the header → 403, no dispatch.
+      const bad = await fetch(`${base}/hdr-bad`, {
+        method: "PUT",
+        headers: { authorization: "Bearer wrong" },
+        body: bodyText,
+      });
+      expect(bad.status).toBe(403);
+      expect(handler.recorded).toHaveLength(1);
+    } finally {
+      await runner.stop();
+    }
+  });
 });

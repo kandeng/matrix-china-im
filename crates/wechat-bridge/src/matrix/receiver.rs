@@ -12,7 +12,7 @@
 use std::sync::{Arc, Mutex};
 
 use axum::extract::{Path, Query, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::routing::put;
 use axum::{Json, Router};
 use serde::Deserialize;
@@ -28,7 +28,8 @@ use super::events::{AppserviceTransaction, MatrixEvent};
 /// Static receiver configuration (registration identity + hs_token).
 #[derive(Debug, Clone)]
 pub struct ReceiverConfig {
-    /// The `hs_token` Synapse presents as `?access_token=` (E.1 verify).
+    /// The `hs_token` Synapse presents as `?access_token=` OR via the
+    /// `Authorization: Bearer` header (MSC2684; E.1 verify).
     pub hs_token: String,
     /// This bridge's platform (drives the ghost-namespace echo guard).
     pub platform: Platform,
@@ -196,13 +197,37 @@ struct AccessTokenQuery {
     access_token: Option<String>,
 }
 
+/// Resolve the presented `hs_token` from EITHER the legacy `?access_token=` query
+/// param OR the `Authorization: Bearer <hs_token>` header (MSC2684). Synapse 1.157+
+/// authenticates appservice requests via the header; older homeservers (and this
+/// repo's own synthetic `putTransaction` probes) use the query param. Accepting
+/// both keeps the receiver portable across homeserver versions.
+fn resolve_hs_token(q: &AccessTokenQuery, headers: &HeaderMap) -> String {
+    if let Some(tok) = q.access_token.as_ref().filter(|t| !t.is_empty()) {
+        return tok.clone();
+    }
+    if let Some(value) = headers
+        .get(axum::http::header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+    {
+        let trimmed = value.trim();
+        for prefix in ["Bearer ", "bearer "] {
+            if let Some(rest) = trimmed.strip_prefix(prefix) {
+                return rest.trim().to_string();
+            }
+        }
+    }
+    String::new()
+}
+
 async fn put_transaction(
     State(recv): State<Arc<Receiver>>,
     Path(txn_id): Path<String>,
     Query(q): Query<AccessTokenQuery>,
+    headers: HeaderMap,
     Json(body): Json<AppserviceTransaction>,
 ) -> StatusCode {
-    let token = q.access_token.unwrap_or_default();
+    let token = resolve_hs_token(&q, &headers);
     let report = recv.process(&txn_id, &token, &body);
     match report.rejected {
         // A bad token is the only hard failure; a duplicate txn is idempotent-200.
@@ -425,6 +450,53 @@ mod tests {
             .method("PUT")
             .uri("/_matrix/app/v1/transactions/t2?access_token=nope")
             .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(body))
+            .unwrap();
+        let resp = app.oneshot(bad_req).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+        assert_eq!(handler.recorded().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn router_accepts_hs_token_via_authorization_header() {
+        // Synapse 1.157+ presents the hs_token via `Authorization: Bearer <hs_token>`
+        // (MSC2684) with NO `?access_token=` query param. The receiver must accept it.
+        use axum::body::Body;
+        use axum::http::{header, Request};
+        use tower::ServiceExt;
+
+        let handler = Arc::new(RecordingHandler::new());
+        let recv = Arc::new(Receiver::new(
+            cfg(),
+            Box::new(seeded_store()),
+            16,
+            handler.clone(),
+        ));
+        let app = router(recv);
+
+        let body = serde_json::to_string(&AppserviceTransaction {
+            events: vec![message("$h1", "!bridged:localhost", "@alice:localhost")],
+        })
+        .unwrap();
+
+        // Correct token in the header, no query param → 200 + dispatch.
+        let ok_req = Request::builder()
+            .method("PUT")
+            .uri("/_matrix/app/v1/transactions/hdr-ok")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::AUTHORIZATION, "Bearer hs-secret")
+            .body(Body::from(body.clone()))
+            .unwrap();
+        let resp = app.clone().oneshot(ok_req).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        assert_eq!(handler.recorded().len(), 1);
+
+        // Wrong token in the header → 403, no dispatch.
+        let bad_req = Request::builder()
+            .method("PUT")
+            .uri("/_matrix/app/v1/transactions/hdr-bad")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::AUTHORIZATION, "Bearer wrong")
             .body(Body::from(body))
             .unwrap();
         let resp = app.oneshot(bad_req).await.unwrap();

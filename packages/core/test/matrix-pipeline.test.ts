@@ -236,6 +236,9 @@ describe("MatrixToRemoteHandler (Matrix -> remote)", () => {
     const out = adapter.sent[0];
     expect(out?.media).toHaveLength(1);
     expect(out?.media?.[0]).toMatchObject({ mimeType: "image/png", filename: "pic.png" });
+    // The binary media must survive the outbox's JSON round-trip intact (regression:
+    // JSON.stringify(Uint8Array) corrupts the bytes; the wire codec base64-encodes them).
+    expect(Array.from(out?.media?.[0]?.data ?? [])).toEqual(Array.from(png));
   });
 
   it("QUOTE-3: reverse-maps m.relates_to to the remote message id", async () => {
