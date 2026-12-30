@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 /// The bridged chat platform.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Platform {
     #[serde(rename = "wechat_personal")]
     WechatPersonal,

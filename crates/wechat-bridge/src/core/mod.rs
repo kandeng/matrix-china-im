@@ -6,11 +6,15 @@
 //! `packages/core/test/fixtures/{ids,timestamps,sanitize,group-admission,sender-prefix,pacing,media,media-failure,card}/*.json`.
 
 pub mod card;
+pub mod control_room;
 pub mod group_admission;
+pub mod health;
 pub mod ids;
 pub mod media;
 pub mod media_failure;
 pub mod pacing;
+pub mod provisioning;
+pub mod registration;
 pub mod relates;
 pub mod sanitize;
 pub mod sender_prefix;

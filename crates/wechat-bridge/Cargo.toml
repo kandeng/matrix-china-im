@@ -31,10 +31,18 @@ unicode-normalization = { workspace = true }
 rusqlite = { workspace = true }
 sha2 = { workspace = true }
 thiserror = { workspace = true }
+getrandom = { workspace = true }
+# Batch C (Part E.1 axum appservice fallback): hand-rolled transaction receiver
+# + async MatrixClient port (dyn-erased) + ffmpeg transcode via tokio::process.
+tokio = { workspace = true }
+axum = { workspace = true }
+async-trait = { workspace = true }
 
 [dev-dependencies]
 # Cross-language conformance loader + #[cfg(test)] unit vectors + hermetic temp dirs.
 tempfile = { workspace = true }
+# In-process axum router exercise (`ServiceExt::oneshot`) for the AS receiver.
+tower = { workspace = true }
 # Pinned EXACT at M4 (docs/wechat-crates-pins.md):
 # matrix-sdk-appservice is UNPUBLISHED (0.0.1-reserved) -> axum fallback (E.1), pinned at Batch C.
 # wechat-hub is UNPUBLISHED + not in the public repo -> WechatBackend port + synthetic fake (Batch D).
