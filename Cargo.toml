@@ -30,7 +30,9 @@ getrandom = "0.4"
 # UNPUBLISHED -> docs/wechat-crates-pins.md). tokio drives the async runtime +
 # ffmpeg `tokio::process::Command` (I.4); async-trait erases the dyn MatrixClient
 # port so a Synapse-backed impl (Batch E) and the offline fake share one shape.
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "process"] }
+# Batch E (main.rs boot harness): `net` binds the AS receiver TcpListener for
+# `axum::serve`; `signal` drives graceful Ctrl-C shutdown.
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "net", "signal"] }
 axum = "0.8"
 async-trait = "0.1"
 # Test-only: hermetic temp dirs/files for the SQLite + custody-journal parity tests.

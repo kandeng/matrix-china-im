@@ -14,16 +14,21 @@
 //! - [`qr`] — the ephemeral, single-use QR-login PNG lifecycle (0600/0700, TTL
 //!   janitor, delete-on-scan).
 //! - [`media_cache`] — the bounded, identity-gated `media-cache/` eviction janitor.
+//! - [`policy`] — the bridge-local DM/group allow-list gate (operator config).
+//! - [`pipeline`] — the assembled [`pipeline::WechatAdapter`]: the full inbound
+//!   path (dedup → policy → GA admission → media/F.3 → portal+ghost → emit).
 //!
 //! All planning/decision logic (`normalize_inbound`, `decide_catchup`,
-//! `plan_eviction`) is pure and hermetic; the file-touching code (`qr`,
-//! `media_cache::run`) is a thin wrapper exercised with `tempfile`.
+//! `plan_eviction`, `gate_inbound`) is pure and hermetic; the file-touching code
+//! (`qr`, `media_cache::run`) is a thin wrapper exercised with `tempfile`.
 
 pub mod backend;
 pub mod catchup;
 pub mod fake_backend;
 pub mod media_cache;
 pub mod normalize;
+pub mod pipeline;
+pub mod policy;
 pub mod qr;
 
 pub use backend::{
@@ -36,4 +41,9 @@ pub use media_cache::{
     CacheEntry, EvictionReport, MediaCacheConfig, MediaCacheJanitor, DEFAULT_MEDIA_CACHE_CONFIG,
 };
 pub use normalize::{normalize_inbound, NORMALIZE_NAME_MAX};
+pub use pipeline::{
+    gate_inbound, AdapterConfig, AdapterError, DropReason, Gate, GateFlags, InboundReport,
+    WechatAdapter,
+};
+pub use policy::{passes_policy, resolve_policy, PolicyConfig, PolicyDecision, PolicyMode};
 pub use qr::{QrAction, QrConfig, QrLoginStore, QrState, DEFAULT_QR_CONFIG};

@@ -19,8 +19,13 @@
 //! injectable `WechatBackend` port + synthetic fake (since `wechat-hub` is
 //! UNPUBLISHED), inbound normalization to `InboundMessage`, the 15-minute catch-up
 //! window, the ephemeral QR-login PNG lifecycle, and the media-cache janitor.
+//!
+//! The `config` module loads the operator's environment and FAILS CLOSED
+//! (`EX_CONFIG` = 78) on a bad/under-specified config; personal-WeChat stays gated
+//! behind `allow_personal_wechat` (off).
 
 pub mod adapter;
+pub mod config;
 pub mod core;
 pub mod matrix;
 pub mod persist;
