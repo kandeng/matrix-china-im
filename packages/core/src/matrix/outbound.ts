@@ -70,27 +70,27 @@ export function createMatrixSender(
 }
 
 /**
- * The outbound dispatcher: a {@link Outbox} pre-wired with a {@link MatrixClient}
- * sender. Enqueue Matrix sends per conversation; drain applies FIFO ordering,
- * exponential backoff (ERR-2) and the per-conversation circuit breaker (ERR-3).
+ * The outbound dispatcher: a {@link Outbox} pre-wired with a sender callback.
+ * Enqueue per conversation; drain applies FIFO ordering, exponential backoff
+ * (ERR-2) and the per-conversation circuit breaker (ERR-3). The sender is injected
+ * so the same engine drives both the canonical G.2 step-7 path (Matrix → remote
+ * platform via `RemoteAdapter.send`) and any Matrix-emit retry path.
  */
 export class OutboundDispatcher {
   private readonly outbox: Outbox;
-  private readonly sender: (payload: unknown) => Promise<SendResult>;
 
   constructor(
     store: MappingStore,
-    client: MatrixClient,
+    private readonly sender: (payload: unknown) => Promise<SendResult>,
     cfg: OutboxConfig = DEFAULT_OUTBOX_CONFIG,
     now: () => number = () => Date.now(),
     rng: () => number = Math.random,
   ) {
     this.outbox = new Outbox(store, cfg, now, rng);
-    this.sender = createMatrixSender(client);
   }
 
-  /** Enqueue one Matrix send for a conversation; returns the outbox row id. */
-  enqueue(platform: Platform, remoteConversationId: string, payload: MatrixSendPayload): number {
+  /** Enqueue one payload for a conversation; returns the outbox row id. */
+  enqueue(platform: Platform, remoteConversationId: string, payload: unknown): number {
     return this.outbox.enqueue(platform, remoteConversationId, JSON.stringify(payload));
   }
 

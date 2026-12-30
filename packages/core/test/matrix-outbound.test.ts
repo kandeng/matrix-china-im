@@ -82,7 +82,13 @@ describe("OutboundDispatcher (retry/backoff/breaker over the FIFO outbox)", () =
     const store = new MemoryMappingStore();
     let now = 0;
     const client = new FlakyClient(1);
-    const dispatcher = new OutboundDispatcher(store, client, undefined, () => now, () => 0.5);
+    const dispatcher = new OutboundDispatcher(
+      store,
+      createMatrixSender(client),
+      undefined,
+      () => now,
+      () => 0.5,
+    );
     dispatcher.enqueue("wechat_personal", "12345@chatroom", payload);
 
     await dispatcher.drain(); // attempt 1 → 500, retriable, rescheduled
@@ -98,7 +104,13 @@ describe("OutboundDispatcher (retry/backoff/breaker over the FIFO outbox)", () =
   it("drains FIFO per conversation on the happy path", async () => {
     const store = new MemoryMappingStore();
     const client = new FakeMatrixClient();
-    const dispatcher = new OutboundDispatcher(store, client, undefined, () => 0, () => 0.5);
+    const dispatcher = new OutboundDispatcher(
+      store,
+      createMatrixSender(client),
+      undefined,
+      () => 0,
+      () => 0.5,
+    );
     dispatcher.enqueue("wechat_personal", "c1", { ...payload, content: { body: "a" } });
     dispatcher.enqueue("wechat_personal", "c1", { ...payload, content: { body: "b" } });
     await dispatcher.drain();

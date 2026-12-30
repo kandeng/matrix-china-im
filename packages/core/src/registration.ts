@@ -41,12 +41,12 @@ export interface GenerateRegistrationOptions {
   /** Transaction endpoint Synapse pushes `PUT /transactions/{txnId}` to. */
   url: string;
   /** Override the auto-generated registration id. */
-  id?: string;
+  id?: string | undefined;
   /** Inject tokens (tests); random 32-byte hex when omitted. */
-  asToken?: string;
-  hsToken?: string;
+  asToken?: string | undefined;
+  hsToken?: string | undefined;
   /** Default false (appservices are not rate-limited). */
-  rateLimited?: boolean;
+  rateLimited?: boolean | undefined;
 }
 
 export function platformLabel(platform: Platform): string {

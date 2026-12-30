@@ -301,7 +301,7 @@ export interface AppserviceRunnerOptions {
   store: MappingStore;
   handler: OutboundHandler;
   /** Bounds the in-process `txnId` LRU (H.4). Default 4096. */
-  dedupCap?: number;
+  dedupCap?: number | undefined;
 }
 
 const TXN_PATH_RE = /^\/_matrix\/app\/v1\/transactions\/([^/]+)$/;

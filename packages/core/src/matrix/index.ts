@@ -9,10 +9,22 @@
  *   `node:http` server.
  * - `outbound.js`: the retry/backoff/circuit-breaker facade wiring the send path
  *   onto the FIFO {@link Outbox}.
+ * - `pipeline.js`: the two bridge pipelines — {@link InboundPipeline} (remote ->
+ *   Matrix: portal/ghost provisioning + MEDIA-* gated emit) and
+ *   {@link MatrixToRemoteHandler} (Matrix -> remote: display-name resolution, MXC
+ *   download, QUOTE-3 reverse-map -> FIFO dispatcher), plus {@link createAdapterSender}.
+ * - `runtime.js`: {@link BridgeRuntime} composing adapter + client + store +
+ *   receiver + pipelines into one start/tick/stop lifecycle.
+ * - `live.js`: the LIVE {@link IntentFactory} over `@vector-im/matrix-bot-sdk`
+ *   (imported *dynamically*, so the offline barrel never loads the CJS SDK).
  *
- * These modules depend on `matrix-appservice-bridge` only *structurally*, so
- * importing them never loads the CJS bridge — the offline core suite stays hermetic.
+ * These modules depend on `matrix-appservice-bridge` / `matrix-bot-sdk` only
+ * *structurally* (or via dynamic import), so importing them never loads the CJS
+ * bridge — the offline core suite stays hermetic.
  */
 export * from "./client.js";
 export * from "./appservice.js";
 export * from "./outbound.js";
+export * from "./pipeline.js";
+export * from "./runtime.js";
+export * from "./live.js";

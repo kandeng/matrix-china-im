@@ -17,6 +17,9 @@ importers:
 
   packages/core:
     dependencies:
+      '@vector-im/matrix-bot-sdk':
+        specifier: ^0.12.1
+        version: 0.12.1
       better-sqlite3:
         specifier: ^13.2.0
         version: 13.2.0

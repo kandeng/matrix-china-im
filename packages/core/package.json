@@ -14,6 +14,7 @@
     "lint": "echo \"(lint placeholder)\""
   },
   "dependencies": {
+    "@vector-im/matrix-bot-sdk": "^0.12.1",
     "better-sqlite3": "^13.2.0",
     "matrix-appservice-bridge": "^12.0.2"
   },
