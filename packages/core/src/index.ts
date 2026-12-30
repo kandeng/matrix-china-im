@@ -7,7 +7,10 @@
  * SQLite-backed store, and the appservice layer (portal/ghost provisioning,
  * control room, /health, --generate-registration). The appservice modules are
  * pure, framework-agnostic logic; the live matrix-appservice-bridge wiring that
- * executes these payloads against Synapse lands in M5.
+ * executes these payloads against Synapse lives in `./matrix` (M5): the
+ * {@link MatrixClient} port + {@link AppserviceMatrixClient}, the transaction
+ * receiver ({@link processTransaction}/{@link AppserviceRunner}), and the outbound
+ * retry/backoff/circuit-breaker facade ({@link OutboundDispatcher}).
  */
 export * from "./types.js";
 export * from "./sanitize.js";
@@ -29,6 +32,7 @@ export * from "./provisioning.js";
 export * from "./control-room.js";
 export * from "./card.js";
 export * from "./media-failure.js";
+export * from "./matrix/index.js";
 
 export const CORE_PACKAGE = "@matrix-china-im/core";
 export const AMSS_VERSION = "1.0.0";
