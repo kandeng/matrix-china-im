@@ -275,4 +275,28 @@ export class Synapse {
       return 0;
     }
   }
+
+  /**
+   * GET a bridge's I.6 Tier-2 `/metrics` (Rust wechat binary). Returns the HTTP
+   * status, the `content-type` header, and the raw Prometheus exposition text.
+   */
+  async bridgeMetrics(
+    port: number,
+  ): Promise<{ status: number; contentType: string; text: string }> {
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/metrics`);
+      const text = await res.text();
+      return { status: res.status, contentType: res.headers.get("content-type") ?? "", text };
+    } catch {
+      return { status: 0, contentType: "", text: "" };
+    }
+  }
+
+  /** Resolve a room alias to its room id via the public directory API. */
+  async directoryRoom(alias: string): Promise<any> {
+    const res = await fetch(
+      `${this.baseUrl}/_matrix/client/v3/directory/room/${encodeURIComponent(alias)}`,
+    );
+    return { status: res.status, body: await parse(res) };
+  }
 }

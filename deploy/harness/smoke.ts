@@ -26,6 +26,10 @@ import {
   AppserviceMatrixClient,
   createAppserviceIntentFactory,
   namespacesAreDisjoint,
+  aliasNamespacesAreDisjoint,
+  controlRoomAlias,
+  controlRoomAliasLocalpart,
+  buildControlRoomCreationRequest,
   loadRegistration,
   asBotMxid,
 } from "../../packages/core/dist/index.js";
@@ -438,6 +442,77 @@ async function main(): Promise<void> {
   check("wechat bad hs_token → 403", (await syn.putTransaction(WECHAT_PORT, "nope", "wx-bad", [])) === 403);
   check("wechat rejects wecom hs_token (per-bridge routing)", (await syn.putTransaction(WECHAT_PORT, wecomReg.hsToken, "wx-iso", [])) === 403);
 
+  // --- M6: operator control & observability (I.1 / I.6 / I.11). ------------
+  section("M6 operator control — control-room alias + provisioning + /health + /metrics");
+
+  // (1) Each generated registration reserves the control-room ALIAS namespace:
+  //     a users-only namespace would NOT deliver an operator's `!status` command
+  //     to the bridge (Synapse routes by the room's canonical alias).
+  const regText = (f: string) => readFileSync(resolve(REG_DIR, `registration-${f}.yaml`), "utf8");
+  check("wechat registration reserves control-room alias namespace",
+    /aliases:[\s\S]*#matrix-china-wechat-control/.test(regText("wechat")));
+  check("wecom registration reserves control-room alias namespace",
+    /aliases:[\s\S]*#matrix-china-wecom-control/.test(regText("wecom")));
+  check("dingtalk registration reserves control-room alias namespace",
+    /aliases:[\s\S]*#matrix-china-dingtalk-control/.test(regText("dingtalk")));
+  check("control-room alias namespaces pairwise disjoint",
+    aliasNamespacesAreDisjoint(["wechat_personal", "wecom", "dingtalk"]) === true);
+
+  // (2) Provision a REAL control room through the I.11 builder (live Synapse):
+  //     canonical alias reserved, AS bot PL 100, admins raised to >= minPlWrite,
+  //     invite-only + no guests.
+  const admins: string[] = [];
+  if (adminToken) {
+    const op = `@m6_op:${HOMESERVER}`;
+    const cu = await syn.adminCreateUser(op, "m6-passw0rd");
+    if (cu.status === 200 || cu.status === 201) { admins.push(op); created.users.push(op); }
+  }
+  const crReq = buildControlRoomCreationRequest(
+    { aliasLocalpart: controlRoomAliasLocalpart("wecom"), admins, minPlWrite: 50 },
+    wecomPortalConfig(HOMESERVER),
+  );
+  check("control-room request reserves the canonical alias localpart",
+    crReq.room_alias_name === "matrix-china-wecom-control", String(crReq.room_alias_name));
+  let crRoom: string | null = null;
+  try {
+    crRoom = await wecomLive.client.createRoom(crReq);
+    if (crRoom) created.rooms.push(crRoom);
+  } catch (e) {
+    log(`  control-room createRoom failed: ${String(e)}`);
+  }
+  check("control room created live", typeof crRoom === "string" && crRoom.startsWith("!"), `room=${crRoom}`);
+
+  if (crRoom) {
+    const alias = controlRoomAlias("wecom", HOMESERVER);
+    const dir = await syn.directoryRoom(alias);
+    check("canonical control-room alias resolves to the created room",
+      dir.status === 200 && dir.body?.room_id === crRoom, `${dir.status} ${JSON.stringify(dir.body)}`);
+
+    const st = await syn.roomState(wecomReg.asToken, wecomBot, crRoom);
+    const state: any[] = Array.isArray(st.body) ? st.body : [];
+    const pl = stateEvent(state, "m.room.power_levels")?.content ?? {};
+    check("control-room PL: AS bot = 100", pl.users?.[wecomBot] === 100, JSON.stringify(pl.users));
+    if (admins.length > 0) {
+      check("control-room PL: admin raised to >= minPlWrite (50)",
+        (pl.users?.[admins[0]] ?? 0) >= 50, JSON.stringify(pl.users));
+    } else skip("control-room admin PL", "no admin token");
+    check("control-room join_rules = invite",
+      stateEvent(state, "m.room.join_rules")?.content?.join_rule === "invite");
+    check("control-room guest_access = forbidden",
+      stateEvent(state, "m.room.guest_access")?.content?.guest_access === "forbidden");
+    check("control-room name = 'WeCom Control Room'",
+      stateEvent(state, "m.room.name")?.content?.name === "WeCom Control Room",
+      JSON.stringify(stateEvent(state, "m.room.name")?.content));
+  } else skip("control-room alias resolve + PL assertions", "createRoom failed");
+
+  // (3) The Rust wechat bridge serves I.6 Tier-2 GET /metrics on the SAME
+  //     loopback listener (Prometheus defaults ON), scoped to platform="wechat".
+  const mx = await syn.bridgeMetrics(WECHAT_PORT);
+  check("wechat GET /metrics → 200 (Prometheus enabled by default)", mx.status === 200, `status=${mx.status}`);
+  check("wechat /metrics content-type is Prometheus text", /text\/plain/.test(mx.contentType), mx.contentType);
+  check("wechat /metrics exposes matrix_china_ series with platform=\"wechat\"",
+    /matrix_china_/.test(mx.text) && /platform="wechat"/.test(mx.text), mx.text.slice(0, 160));
+
   // --- Independent restart: stopping wecom must not affect dingtalk. ------
   section("Independent restart / lifecycle isolation");
   await wecomRuntime.stop();
@@ -544,7 +619,7 @@ function finish(): void {
     log(`  (could not write created.json: ${String(e)})`);
   }
   log("\n========================================");
-  log(`M5 LIVE SMOKE: ${passed} passed, ${failed} failed, ${skipped} skipped`);
+  log(`M5/M6 LIVE SMOKE: ${passed} passed, ${failed} failed, ${skipped} skipped`);
   if (failed > 0) {
     log("Failures:");
     for (const f of failures) log(`  - ${f}`);
