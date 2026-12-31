@@ -73,6 +73,30 @@ export function ghostNamespaceRegex(platform: Platform): string {
   return `@${PLATFORM_PREFIX[platform]}_.*`;
 }
 
+/**
+ * M6/I.11: the control room is a dedicated, invite-only room owned by the AS bot.
+ * Its alias localpart is deterministic per platform so the bridge can (re)create
+ * and find the same room across restarts.
+ */
+export function controlRoomAliasLocalpart(platform: Platform): string {
+  return `matrix-china-${PLATFORM_LABEL[platform]}-control`;
+}
+
+/** The canonical control-room alias: `#matrix-china-<label>-control:<homeserver>`. */
+export function controlRoomAlias(platform: Platform, homeserver: string): string {
+  return `#${controlRoomAliasLocalpart(platform)}:${homeserver}`;
+}
+
+/**
+ * M6/I.11: the reserved, exclusive control-room ALIAS namespace regex. Reserving
+ * it is what makes Synapse push events in the AS-bot-owned control room to the
+ * bridge — a `users`-only namespace would NOT deliver an operator's `!status`.
+ * The `-control` suffix keeps the three alias namespaces pairwise disjoint.
+ */
+export function controlRoomAliasNamespaceRegex(platform: Platform): string {
+  return `#${controlRoomAliasLocalpart(platform)}.*`;
+}
+
 function mintToken(): string {
   return randomBytes(32).toString("hex");
 }
@@ -89,9 +113,12 @@ export function generateRegistration(
     sender_localpart: senderLocalpart(opts.platform),
     rate_limited: opts.rateLimited ?? false,
     namespaces: {
-      // Portals carry no canonical alias (E.2) → empty aliases/rooms namespaces.
+      // Portals carry no canonical alias (E.2). The control room DOES (M6/I.11):
+      // reserving its alias namespace is what makes Synapse deliver operator
+      // `!`-commands to the bridge. Rooms namespace stays empty (room ids are
+      // discovered via the alias, not reserved).
       users: [{ exclusive: true, regex: ghostNamespaceRegex(opts.platform) }],
-      aliases: [],
+      aliases: [{ exclusive: true, regex: controlRoomAliasNamespaceRegex(opts.platform) }],
       rooms: [],
     },
   };
@@ -99,6 +126,23 @@ export function generateRegistration(
 
 function yamlString(s: string): string {
   return `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+}
+
+/** Append a `namespaces.<key>` block: `[]` when empty, else the item list. */
+function pushNamespaceBlock(
+  lines: string[],
+  key: string,
+  list: RegistrationNamespace[],
+): void {
+  if (list.length === 0) {
+    lines.push(`  ${key}: []`);
+    return;
+  }
+  lines.push(`  ${key}:`);
+  for (const ns of list) {
+    lines.push(`    - exclusive: ${ns.exclusive}`);
+    lines.push(`      regex: ${yamlString(ns.regex)}`);
+  }
 }
 
 /** Serialize to `registration.yaml` (minimal, dependency-free YAML). */
@@ -111,13 +155,9 @@ export function serializeRegistration(reg: AppserviceRegistration): string {
   lines.push(`sender_localpart: ${reg.sender_localpart}`);
   lines.push(`rate_limited: ${reg.rate_limited}`);
   lines.push("namespaces:");
-  lines.push("  users:");
-  for (const ns of reg.namespaces.users) {
-    lines.push(`    - exclusive: ${ns.exclusive}`);
-    lines.push(`      regex: ${yamlString(ns.regex)}`);
-  }
-  lines.push("  aliases: []");
-  lines.push("  rooms: []");
+  pushNamespaceBlock(lines, "users", reg.namespaces.users);
+  pushNamespaceBlock(lines, "aliases", reg.namespaces.aliases);
+  pushNamespaceBlock(lines, "rooms", reg.namespaces.rooms);
   return lines.join("\n") + "\n";
 }
 
@@ -136,6 +176,26 @@ export function namespacesAreDisjoint(platforms: Platform[]): boolean {
     for (const b of reps) {
       if (a.platform === b.platform) continue;
       // A different platform's regex must NOT match this platform's ghost id.
+      if (new RegExp(b.regex).test(a.sample)) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * M6/I.11: the three control-room ALIAS namespaces MUST also be pairwise disjoint
+ * and exclusive, so Synapse reserves each bridge's control alias without overlap.
+ * Returns true when no platform's alias regex matches another's control alias.
+ */
+export function aliasNamespacesAreDisjoint(platforms: Platform[]): boolean {
+  const reps = platforms.map((p) => ({
+    platform: p,
+    regex: controlRoomAliasNamespaceRegex(p),
+    sample: controlRoomAlias(p, "example.com"),
+  }));
+  for (const a of reps) {
+    for (const b of reps) {
+      if (a.platform === b.platform) continue;
       if (new RegExp(b.regex).test(a.sample)) return false;
     }
   }

@@ -57,6 +57,8 @@ export interface MappingStore {
   getPortalByRemote(platform: Platform, remoteConversationId: string): PortalRow | null;
   getPortalByRoom(matrixRoomId: string): PortalRow | null;
   portalCount(): number;
+  /** M6 `!list-portals`: every mapped portal, ordered by (platform, remoteConversationId). */
+  listPortals(): PortalRow[];
 
   upsertGhost(row: GhostRow): GhostRow; // atomic + idempotent (ID-1)
   getGhost(platform: Platform, remoteUserId: string): GhostRow | null;
@@ -73,6 +75,12 @@ export interface MappingStore {
   outboxDue(nowMs: number, limit: number): OutboxRow[]; // per-conversation FIFO
   outboxUpdate(id: number, attempts: number, nextAttemptAt: number): void;
   outboxRemove(id: number): void;
+  /**
+   * M6 `!retry-failed`: re-drive exhausted/terminal outbox rows by resetting
+   * `attempts` to 0 and `nextAttemptAt` to `nowMs` (so the next tick re-tries
+   * them). Returns how many rows were re-queued.
+   */
+  outboxRequeueFailed(nowMs: number): number;
 
   putSession(row: SessionRow): void;
   getSession(platform: Platform, accountId: string): SessionRow | null;

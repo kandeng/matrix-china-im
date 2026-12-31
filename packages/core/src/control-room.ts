@@ -112,23 +112,156 @@ export function renderLoginNotice(
   return notice(`Starting ${platform} login flow${hint}.`);
 }
 
+/// ---------------------------------------------------------------------------
+/// I.11 control-room authorization (two-layer: power-level + MXID allowlist).
+/// ---------------------------------------------------------------------------
+
+/**
+ * The privilege tier of a command (I.11). Read/diagnostic and state-changing
+ * commands both require PL ≥ `minPlWrite`; destructive commands (an extension
+ * point, NOT built in M6) would require PL ≥ `minPlDestructive`.
+ */
+export type CommandTier = "read" | "write" | "destructive";
+
+/** The M6 command set is read/write only — no destructive commands are built. */
+export function commandTier(cmd: ParsedCommand): CommandTier {
+  switch (cmd.name) {
+    case "status":
+    case "list-portals":
+    case "help":
+      return "read";
+    case "retry-failed":
+    case "login":
+      return "write";
+  }
+}
+
+/**
+ * Control-room authz config (I.11 / M.6 env knobs). Commands are honored ONLY in
+ * `controlRoomIds`, ONLY from senders on the `admins` MXID allowlist, and ONLY at
+ * or above the tier's power-level minimum.
+ */
+export interface ControlRoomAuthz {
+  /** Room ids where commands are honored (never portal rooms). */
+  controlRoomIds: readonly string[];
+  /** Operator MXID allowlist (`control_room_admins`). */
+  admins: readonly string[];
+  /** PL minimum for read/write commands (`control_room_min_pl_write`, default 50). */
+  minPlWrite: number;
+  /** PL minimum for destructive commands (`control_room_min_pl_destructive`, default 100). */
+  minPlDestructive: number;
+}
+
+/** Default authz posture: no control rooms, no admins (fail-closed). */
+export const DEFAULT_CONTROL_ROOM_AUTHZ: ControlRoomAuthz = {
+  controlRoomIds: [],
+  admins: [],
+  minPlWrite: 50,
+  minPlDestructive: 100,
+};
+
+/** The room/sender context a command arrived in (for the authz decision). */
+export interface ControlCommandContext {
+  roomId: string;
+  sender: string;
+  /** The sender's power level in `roomId` (0 when unset). */
+  senderPl: number;
+}
+
+/** Why a command was refused (I.11 reject+log+alert). */
+export type AuthzDenyReason = "not_control_room" | "insufficient_pl" | "not_allowlisted";
+
+export type AuthzDecision =
+  | { allow: true }
+  | { allow: false; reason: AuthzDenyReason };
+
+/** The power level a tier requires under `authz`. */
+export function requiredPlFor(tier: CommandTier, authz: ControlRoomAuthz): number {
+  return tier === "destructive" ? authz.minPlDestructive : authz.minPlWrite;
+}
+
+/**
+ * I.11 two-layer authz. Checks, in order: (1) the room is a configured control
+ * room; (2) the sender meets the command tier's power-level minimum; (3) the
+ * sender is on the MXID allowlist. Every layer must pass.
+ */
+export function authorizeControlCommand(
+  ctx: ControlCommandContext,
+  cmd: ParsedCommand,
+  authz: ControlRoomAuthz,
+): AuthzDecision {
+  if (!authz.controlRoomIds.includes(ctx.roomId)) {
+    return { allow: false, reason: "not_control_room" };
+  }
+  const required = requiredPlFor(commandTier(cmd), authz);
+  if (ctx.senderPl < required) {
+    return { allow: false, reason: "insufficient_pl" };
+  }
+  if (!authz.admins.includes(ctx.sender)) {
+    return { allow: false, reason: "not_allowlisted" };
+  }
+  return { allow: true };
+}
+
+/**
+ * The security `m.notice` posted on an unauthorized attempt (I.11: reject + log +
+ * alert, never silently ignore). Deliberately echoes only the command VERB — no
+ * args (which may carry MXIDs/paths) and no secrets (I.3).
+ */
+export function renderUnauthorizedNotice(
+  cmd: ParsedCommand,
+  reason: AuthzDenyReason,
+): NoticeEvent {
+  const why =
+    reason === "not_control_room"
+      ? "this room is not a control room"
+      : reason === "insufficient_pl"
+        ? "insufficient power level"
+        : "sender is not an authorized operator";
+  return notice(
+    `Unauthorized control command rejected: !${cmd.name} (${why}). This attempt was logged.`,
+  );
+}
+
 export interface ControlRoomDeps {
+  /** I.11 authz config; commands outside it are rejected. */
+  authz: ControlRoomAuthz;
   getHealth(): HealthReport;
   listPortals(): PortalRow[];
   /** Re-queue failed outbox entries; returns how many were re-queued. */
   retryFailed(): number;
+  /**
+   * Optional login handler (M6 Batch B wires the real per-platform port). When
+   * absent, `!<platform> login` falls back to {@link renderLoginNotice}.
+   */
+  login?(platform: string): NoticeEvent;
+  /**
+   * Optional hook invoked on an unauthorized attempt (I.11 reject+log+alert): the
+   * runtime uses it to log the sender MXID + command and bump the security metric.
+   */
+  onUnauthorized?(ctx: ControlCommandContext, cmd: ParsedCommand, reason: AuthzDenyReason): void;
 }
 
 /**
- * Dispatch a control-room body to a `m.notice` response, or null when the body
- * is not a command. Unknown commands get the help notice.
+ * Dispatch a control-room body to a `m.notice` response, or null when the body is
+ * not a command. Every command is gated by the I.11 two-layer authz: an
+ * unauthorized attempt returns the security notice (and fires `onUnauthorized`),
+ * never the command's output. Unknown commands get the help notice.
  */
 export function handleControlCommand(
   body: string,
+  ctx: ControlCommandContext,
   deps: ControlRoomDeps,
 ): NoticeEvent | null {
   const cmd = parseControlCommand(body);
   if (!cmd) return null;
+
+  const decision = authorizeControlCommand(ctx, cmd, deps.authz);
+  if (!decision.allow) {
+    deps.onUnauthorized?.(ctx, cmd, decision.reason);
+    return renderUnauthorizedNotice(cmd, decision.reason);
+  }
+
   switch (cmd.name) {
     case "status":
       return renderStatusNotice(deps.getHealth());
@@ -136,8 +269,10 @@ export function handleControlCommand(
       return renderPortalsNotice(deps.listPortals());
     case "retry-failed":
       return renderRetryFailedNotice(deps.retryFailed());
-    case "login":
-      return renderLoginNotice(cmd.args[0] ?? "unknown");
+    case "login": {
+      const platform = cmd.args[0] ?? "unknown";
+      return deps.login ? deps.login(platform) : renderLoginNotice(platform);
+    }
     case "help":
       return renderHelpNotice();
   }

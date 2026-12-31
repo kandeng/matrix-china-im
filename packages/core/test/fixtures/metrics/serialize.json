@@ -1,0 +1,48 @@
+{
+  "family": "metrics",
+  "rules": ["I.6"],
+  "cases": [
+    {
+      "name": "counters-and-gauges",
+      "input": {
+        "definitions": [
+          { "name": "matrix_china_messages_total", "type": "counter", "help": "Total messages bridged.", "labelNames": ["platform", "direction"] },
+          { "name": "matrix_china_connected", "type": "gauge", "help": "Adapter connection state (1 connected, 0 not).", "labelNames": ["platform"] }
+        ],
+        "ops": [
+          { "op": "inc", "name": "matrix_china_messages_total", "labels": { "platform": "wecom", "direction": "in" }, "amount": 3 },
+          { "op": "inc", "name": "matrix_china_messages_total", "labels": { "platform": "wecom", "direction": "out" } },
+          { "op": "set", "name": "matrix_china_connected", "labels": { "platform": "wecom" }, "value": 1 }
+        ]
+      },
+      "expected": "# HELP matrix_china_messages_total Total messages bridged.\n# TYPE matrix_china_messages_total counter\nmatrix_china_messages_total{direction=\"in\",platform=\"wecom\"} 3\nmatrix_china_messages_total{direction=\"out\",platform=\"wecom\"} 1\n# HELP matrix_china_connected Adapter connection state (1 connected, 0 not).\n# TYPE matrix_china_connected gauge\nmatrix_china_connected{platform=\"wecom\"} 1\n"
+    },
+    {
+      "name": "float-gauge-and-empty-metric",
+      "input": {
+        "definitions": [
+          { "name": "matrix_china_cursor_lag_seconds", "type": "gauge", "help": "Adapter sync cursor lag in seconds.", "labelNames": ["platform"] },
+          { "name": "matrix_china_disconnects_total", "type": "counter", "help": "Total adapter disconnects.", "labelNames": ["platform"] }
+        ],
+        "ops": [
+          { "op": "set", "name": "matrix_china_cursor_lag_seconds", "labels": { "platform": "wechat" }, "value": 1.5 }
+        ]
+      },
+      "expected": "# HELP matrix_china_cursor_lag_seconds Adapter sync cursor lag in seconds.\n# TYPE matrix_china_cursor_lag_seconds gauge\nmatrix_china_cursor_lag_seconds{platform=\"wechat\"} 1.5\n# HELP matrix_china_disconnects_total Total adapter disconnects.\n# TYPE matrix_china_disconnects_total counter\n"
+    },
+    {
+      "name": "label-value-escaping-and-sorting",
+      "input": {
+        "definitions": [
+          { "name": "matrix_china_media_failures_total", "type": "counter", "help": "Total media transfer failures.", "labelNames": ["platform", "code"] }
+        ],
+        "ops": [
+          { "op": "inc", "name": "matrix_china_media_failures_total", "labels": { "platform": "dingtalk", "code": "timeout" } },
+          { "op": "inc", "name": "matrix_china_media_failures_total", "labels": { "platform": "dingtalk", "code": "say\"hi" }, "amount": 2 },
+          { "op": "inc", "name": "matrix_china_media_failures_total", "labels": { "platform": "dingtalk", "code": "back\\slash" } }
+        ]
+      },
+      "expected": "# HELP matrix_china_media_failures_total Total media transfer failures.\n# TYPE matrix_china_media_failures_total counter\nmatrix_china_media_failures_total{code=\"back\\\\slash\",platform=\"dingtalk\"} 1\nmatrix_china_media_failures_total{code=\"say\\\"hi\",platform=\"dingtalk\"} 2\nmatrix_china_media_failures_total{code=\"timeout\",platform=\"dingtalk\"} 1\n"
+    }
+  ]
+}

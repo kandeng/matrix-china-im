@@ -6,6 +6,9 @@ import {
   senderLocalpart,
   asBotMxid,
   namespacesAreDisjoint,
+  aliasNamespacesAreDisjoint,
+  controlRoomAlias,
+  controlRoomAliasNamespaceRegex,
 } from "../src/registration.js";
 import { ghostMxid } from "../src/ids.js";
 import type { Platform } from "../src/types.js";
@@ -44,12 +47,32 @@ describe("generateRegistration", () => {
     expect(random.as_token).not.toBe(random.hs_token);
   });
 
-  it("declares an exclusive users namespace and empty aliases/rooms (E.2)", () => {
+  it("declares an exclusive users namespace + control-room alias namespace, empty rooms (E.2/I.11)", () => {
     const reg = generateRegistration({ platform: "dingtalk", url: "http://x" });
     expect(reg.namespaces.users).toHaveLength(1);
     expect(reg.namespaces.users[0].exclusive).toBe(true);
-    expect(reg.namespaces.aliases).toEqual([]);
+    expect(reg.namespaces.aliases).toEqual([
+      { exclusive: true, regex: controlRoomAliasNamespaceRegex("dingtalk") },
+    ]);
     expect(reg.namespaces.rooms).toEqual([]);
+  });
+});
+
+describe("control-room alias (M6/I.11)", () => {
+  it("derives a deterministic per-platform control alias", () => {
+    expect(controlRoomAlias("wecom", "example.com")).toBe("#matrix-china-wecom-control:example.com");
+    expect(controlRoomAlias("wechat_personal", "localhost")).toBe("#matrix-china-wechat-control:localhost");
+  });
+
+  it("the control alias lands inside its reserved alias namespace", () => {
+    for (const p of ALL) {
+      const regex = new RegExp(controlRoomAliasNamespaceRegex(p));
+      expect(regex.test(controlRoomAlias(p, "example.com"))).toBe(true);
+    }
+  });
+
+  it("alias namespaces are pairwise disjoint", () => {
+    expect(aliasNamespacesAreDisjoint(ALL)).toBe(true);
   });
 });
 
@@ -83,7 +106,9 @@ describe("serializeRegistration", () => {
     expect(yaml).toContain("rate_limited: false");
     expect(yaml).toContain("    - exclusive: true");
     expect(yaml).toContain(`      regex: "${ghostNamespaceRegex("wechat_personal")}"`);
-    expect(yaml).toContain("  aliases: []");
+    expect(yaml).toContain("  aliases:");
+    expect(yaml).toContain(`      regex: "${controlRoomAliasNamespaceRegex("wechat_personal")}"`);
+    expect(yaml).toContain("  rooms: []");
     expect(yaml.endsWith("\n")).toBe(true);
   });
 });

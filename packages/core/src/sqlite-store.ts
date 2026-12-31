@@ -128,6 +128,12 @@ export class SqliteMappingStore implements MappingStore {
     const r = this.db.prepare("SELECT COUNT(*) AS n FROM portal_rooms").get() as { n: number };
     return r.n;
   }
+  listPortals(): PortalRow[] {
+    const rows = this.db
+      .prepare("SELECT platform, remote_conversation_id, matrix_room_id, created_at FROM portal_rooms ORDER BY platform ASC, remote_conversation_id ASC")
+      .all() as PortalDbRow[];
+    return rows.map(toPortal);
+  }
 
   upsertGhost(row: GhostRow): GhostRow {
     this.db
@@ -205,6 +211,12 @@ export class SqliteMappingStore implements MappingStore {
   }
   outboxRemove(id: number): void {
     this.db.prepare("DELETE FROM outbox WHERE id=?").run(id);
+  }
+  outboxRequeueFailed(nowMs: number): number {
+    const res = this.db
+      .prepare("UPDATE outbox SET attempts=0, next_attempt_at=? WHERE attempts > 0")
+      .run(nowMs);
+    return Number(res.changes);
   }
 
   putSession(row: SessionRow): void {

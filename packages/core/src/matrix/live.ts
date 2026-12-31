@@ -79,6 +79,8 @@ function buildIntent(client: BotSdkMatrixClient, userId: string): IntentLike {
     uploadContent: (data: Uint8Array, contentType?: string, filename?: string) =>
       client.uploadContent(Buffer.from(data), contentType, filename),
     downloadContent: (mxcUrl: string) => client.downloadContent(mxcUrl),
+    getRoomStateEvent: (roomId: string, type: string, stateKey: string) =>
+      client.getRoomStateEvent(roomId, type, stateKey),
   };
 
   return {

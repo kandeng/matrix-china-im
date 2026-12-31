@@ -5,6 +5,8 @@ import {
   MatrixError,
   normalizeMembership,
   toMatrixError,
+  parsePowerLevels,
+  powerLevelFor,
   type IntentLike,
   type BotMatrixClientLike,
   type Call,
@@ -128,6 +130,7 @@ class StubBotClient implements BotMatrixClientLike {
     private readonly profiles: Record<string, { displayname?: string }>,
     private readonly members: Array<{ membershipFor: string; membership: string; content?: { display_name?: string } }>,
     private readonly media: Record<string, Uint8Array>,
+    private readonly state: Record<string, Record<string, unknown>> = {},
   ) {}
   async getUserProfile(userId: string): Promise<{ displayname?: string }> {
     if (!(userId in this.profiles)) throw { statusCode: 404, message: "M_NOT_FOUND" };
@@ -135,6 +138,11 @@ class StubBotClient implements BotMatrixClientLike {
   }
   async getRoomMembers(): Promise<Array<{ membershipFor: string; membership: string; content?: { display_name?: string } }>> {
     return this.members;
+  }
+  async getRoomStateEvent(roomId: string, type: string, stateKey: string): Promise<Record<string, unknown>> {
+    const content = this.state[`${roomId}|${type}|${stateKey}`];
+    if (!content) throw { statusCode: 404, message: "M_NOT_FOUND" };
+    return content;
   }
   async uploadContent(data: Uint8Array, contentType?: string): Promise<string> {
     return `mxc://localhost/up-${contentType ?? "x"}-${data.length}`;
@@ -260,5 +268,41 @@ describe("AppserviceMatrixClient (over a structural intent stub)", () => {
     await expect(
       client.registerUser({ type: "m.login.application_service", username: "wx_bob" }),
     ).rejects.toMatchObject({ kind: "http", status: 400 });
+  });
+
+  it("reads power levels from room state (I.11)", async () => {
+    const bot = new StubBotClient({}, [], {}, {
+      "!r:localhost|m.room.power_levels|": { users_default: 0, users: { "@op:localhost": 100, "@matrix-china-wechat:localhost": 100 } },
+    });
+    const client = makeClient(bot, []);
+    const pl = await client.getPowerLevels("!r:localhost");
+    expect(powerLevelFor(pl, "@op:localhost")).toBe(100);
+    expect(powerLevelFor(pl, "@rando:localhost")).toBe(0);
+  });
+
+  it("maps missing power-levels state to the default (0)", async () => {
+    const client = makeClient(new StubBotClient({}, [], {}), []);
+    const pl = await client.getPowerLevels("!r:localhost");
+    expect(pl).toEqual({ usersDefault: 0, users: {} });
+  });
+});
+
+describe("power-level helpers", () => {
+  it("parsePowerLevels keeps only numeric user levels + the default", () => {
+    const pl = parsePowerLevels({ users_default: 50, users: { "@a:x": 100, "@b:x": "nope" }, events: {} });
+    expect(pl).toEqual({ usersDefault: 50, users: { "@a:x": 100 } });
+  });
+
+  it("powerLevelFor falls back to users_default", () => {
+    const pl = { usersDefault: 50, users: { "@a:x": 100 } };
+    expect(powerLevelFor(pl, "@a:x")).toBe(100);
+    expect(powerLevelFor(pl, "@z:x")).toBe(50);
+  });
+
+  it("FakeMatrixClient.withPowerLevels seeds + records the read", async () => {
+    const fake = new FakeMatrixClient().withPowerLevels("!r:localhost", { usersDefault: 0, users: { "@op:localhost": 100 } });
+    expect(await fake.getPowerLevels("!r:localhost")).toEqual({ usersDefault: 0, users: { "@op:localhost": 100 } });
+    expect(await fake.getPowerLevels("!other:localhost")).toEqual({ usersDefault: 0, users: {} });
+    expect(fake.calls().map((c: Call) => c.kind)).toEqual(["getPowerLevels", "getPowerLevels"]);
   });
 });

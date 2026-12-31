@@ -28,6 +28,35 @@ export interface MemberState {
   membership: Membership;
 }
 
+/**
+ * A room's `m.room.power_levels` projection (I.11 authz layer 1). Only the fields
+ * the control-room PL gate needs: the per-user overrides and the default.
+ */
+export interface RoomPowerLevels {
+  /** `users_default` (0 when unset). */
+  usersDefault: number;
+  /** Per-user PL overrides (`users`). */
+  users: Record<string, number>;
+}
+
+/** A user's effective power level (their override, else the room default). */
+export function powerLevelFor(pl: RoomPowerLevels, userId: string): number {
+  return pl.users[userId] ?? pl.usersDefault;
+}
+
+/** Parse an `m.room.power_levels` state-event content into {@link RoomPowerLevels}. */
+export function parsePowerLevels(content: Record<string, unknown>): RoomPowerLevels {
+  const usersDefault = typeof content.users_default === "number" ? content.users_default : 0;
+  const users: Record<string, number> = {};
+  const raw = content.users;
+  if (raw && typeof raw === "object") {
+    for (const [userId, level] of Object.entries(raw as Record<string, unknown>)) {
+      if (typeof level === "number") users[userId] = level;
+    }
+  }
+  return { usersDefault, users };
+}
+
 /** The `m.login.application_service` register body (E.1 hand-rolled fallback). */
 export interface GhostRegister {
   type: "m.login.application_service";
@@ -102,6 +131,8 @@ export interface MatrixClient {
   getRoomMemberDisplayName(roomId: string, userId: string): Promise<string | null>;
   /** G.1 step 4a: the room's current member list for reconcile/re-invite. */
   getMembers(roomId: string): Promise<MemberState[]>;
+  /** I.11 authz: the room's `m.room.power_levels` (per-user overrides + default). */
+  getPowerLevels(roomId: string): Promise<RoomPowerLevels>;
   /** F.1 inbound step 4: upload bytes → `mxc://` URI (as `sender`). */
   uploadMedia(sender: string, mimetype: string, bytes: Uint8Array): Promise<string>;
   /** F.1 outbound step 2: download an `mxc://` URI's bytes. */
@@ -131,6 +162,7 @@ export type Call =
   | { kind: "getDisplayName"; userId: string }
   | { kind: "getRoomMemberDisplayName"; roomId: string; userId: string }
   | { kind: "getMembers"; roomId: string }
+  | { kind: "getPowerLevels"; roomId: string }
   | { kind: "uploadMedia"; sender: string; mimetype: string; size: number }
   | { kind: "downloadMedia"; mxc: string };
 
@@ -146,6 +178,7 @@ export class FakeMatrixClient implements MatrixClient {
   private readonly profileNames = new Map<string, string>();
   private readonly memberNames = new Map<string, string>();
   private readonly members = new Map<string, MemberState[]>();
+  private readonly powerLevels = new Map<string, RoomPowerLevels>();
   private readonly media = new Map<string, Uint8Array>();
 
   /** Set the `room_id` returned by the next {@link MatrixClient.createRoom}. */
@@ -166,6 +199,11 @@ export class FakeMatrixClient implements MatrixClient {
   /** Seed a room's member list (G.1 step 4a response). */
   withMembers(roomId: string, members: MemberState[]): this {
     this.members.set(roomId, members);
+    return this;
+  }
+  /** Seed a room's power levels (I.11 authz response). */
+  withPowerLevels(roomId: string, pl: RoomPowerLevels): this {
+    this.powerLevels.set(roomId, pl);
     return this;
   }
   /** Seed downloadable media for an MXC URI. */
@@ -227,6 +265,10 @@ export class FakeMatrixClient implements MatrixClient {
     this.recorded.push({ kind: "getMembers", roomId });
     return this.members.get(roomId) ?? [];
   }
+  async getPowerLevels(roomId: string): Promise<RoomPowerLevels> {
+    this.recorded.push({ kind: "getPowerLevels", roomId });
+    return this.powerLevels.get(roomId) ?? { usersDefault: 0, users: {} };
+  }
   async uploadMedia(sender: string, mimetype: string, bytes: Uint8Array): Promise<string> {
     this.recorded.push({ kind: "uploadMedia", sender, mimetype, size: bytes.length });
     this.mxcSeq += 1;
@@ -256,6 +298,11 @@ export interface BotMatrixClientLike {
   getRoomMembers(
     roomId: string,
   ): Promise<Array<{ membershipFor: string; membership: string; content?: { display_name?: string } }>>;
+  getRoomStateEvent(
+    roomId: string,
+    type: string,
+    stateKey: string,
+  ): Promise<Record<string, unknown>>;
   uploadContent(data: Uint8Array, contentType?: string, filename?: string): Promise<string>;
   downloadContent(mxcUrl: string): Promise<{ data: Uint8Array; contentType: string }>;
 }
@@ -452,6 +499,18 @@ export class AppserviceMatrixClient implements MatrixClient {
       return out;
     } catch (err) {
       throw toMatrixError(err);
+    }
+  }
+
+  async getPowerLevels(roomId: string): Promise<RoomPowerLevels> {
+    try {
+      const content = await this.botClient().getRoomStateEvent(roomId, "m.room.power_levels", "");
+      return parsePowerLevels(content);
+    } catch (err) {
+      const mapped = toMatrixError(err);
+      // No power-levels state → every user is at the default (0).
+      if (mapped.kind === "http" && mapped.status === 404) return { usersDefault: 0, users: {} };
+      throw mapped;
     }
   }
 

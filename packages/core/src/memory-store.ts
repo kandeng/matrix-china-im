@@ -41,6 +41,15 @@ export class MemoryMappingStore implements MappingStore {
   portalCount(): number {
     return this.portals.size;
   }
+  listPortals(): PortalRow[] {
+    return [...this.portals.values()].sort((a, b) => {
+      if (a.platform !== b.platform) return a.platform < b.platform ? -1 : 1;
+      if (a.remoteConversationId !== b.remoteConversationId) {
+        return a.remoteConversationId < b.remoteConversationId ? -1 : 1;
+      }
+      return 0;
+    });
+  }
 
   upsertGhost(row: GhostRow): GhostRow {
     const k = pkey(row.platform, row.remoteUserId);
@@ -115,6 +124,17 @@ export class MemoryMappingStore implements MappingStore {
   }
   outboxRemove(id: number): void {
     this.outbox.delete(id);
+  }
+  outboxRequeueFailed(nowMs: number): number {
+    let n = 0;
+    for (const row of this.outbox.values()) {
+      if (row.attempts > 0) {
+        row.attempts = 0;
+        row.nextAttemptAt = nowMs;
+        n++;
+      }
+    }
+    return n;
   }
 
   putSession(row: SessionRow): void {
