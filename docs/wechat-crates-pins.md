@@ -1,10 +1,13 @@
 # agent-wechat crate pins & upgrade procedure
 
-> **Status: M4 COMPLETE (Batches A + B + C + D + E landed).** Two of the design's crate premises
-> were found **broken** during M4 version resolution, forcing the design-sanctioned
-> fallbacks (DESIGN.md E.1 and D.3.1). Personal WeChat has **no official API**; it
-> stays **permanently EXPERIMENTAL**, gated behind `allow_personal_wechat` (off),
-> with **no live-WeChat testing**.
+> **Status: M5 COMPLETE (Appservice wiring x3 against local Synapse landed).** Two of the
+> design's crate premises were found **broken** during M4 version resolution, forcing the
+> design-sanctioned fallbacks (DESIGN.md E.1 and D.3.1); M5 then **adopted `matrix-sdk`** as
+> the live-client backbone (see M5.0 below), reversing the M4 "not adopted" call now that a
+> live Synapse path is required. Personal WeChat has **no official API**; it stays
+> **permanently EXPERIMENTAL**, gated behind `allow_personal_wechat` (off), with **no
+> live-WeChat testing** (the M5 live smoke uses SYNTHETIC WeChat events + wecom/dingtalk
+> offline fake transports).
 
 ## M4.0 crate-availability findings (last verified 2026-08-09)
 - **`matrix-sdk-appservice` is UNPUBLISHED.** crates.io has only `0.0.1-reserved`
@@ -35,8 +38,36 @@
   to a separately-run `wx serve` for real-world use. Landed at Batch D
   (`adapter/backend.rs` + `adapter/fake_backend.rs`).
 
+## M5.0 matrix-sdk adoption (last verified 2026-08-09)
+- **`matrix-sdk` `=0.21.0` is now ADOPTED** (M5 Batch A), reversing the M4 deferral:
+  DESIGN.md Part L / M5 requires proving transactions arrive + inbound portal/ghost/media +
+  outbound filter/loop-guard/MXC-download against a REAL Synapse, so a live homeserver client
+  became necessary. It coexists with the existing `axum 0.8` / `tokio 1` / `http 1.x` graph
+  (rustls backend via `rustls-aws-lc-rs`, no openssl).
+- **AS ghost-send mechanism (M5.0 decision):** `matrix-sdk-appservice` is still UNPUBLISHED,
+  and matrix-sdk's typed high-level Room APIs are single-user + sync-dependent — neither fits
+  an appservice that acts as MANY namespaced ghosts without a sync loop. So `LiveMatrixClient`
+  uses `matrix_sdk::Client` purely as a **backbone** (validated homeserver URL + shared
+  connection-pooled `reqwest` via `http_client().raw()`), and issues every E.1-port capability
+  as a **raw Client-Server API call** over that shared `reqwest` handle carrying
+  `Authorization: Bearer <as_token>` + the `?user_id=<ghost>` impersonation override
+  (send/state/profile/media-upload). This is the DESIGN.md E.1 "thin reqwest fallback",
+  realised on top of the matrix-sdk HTTP backbone rather than a bare client. Media uses the
+  *authenticated* `/_matrix/client/v1/media/*` endpoints a modern Synapse expects from an AS.
+  Transient 429/5xx/connect/timeout failures retry with exponential backoff honouring
+  `Retry-After`. Offline unit tests assert request-shaping/auth/`user_id`-override/retry/error-
+  mapping against a local `axum` stub homeserver (no Synapse, no network egress).
+- **M5 live-run findings (Batch D, both fixed):** (1) Synapse 1.157 presents the `hs_token`
+  via the `Authorization: Bearer` header (MSC2684), not the legacy `?access_token=` query param
+  — both the Rust `receiver.rs` and the TS `appservice.ts` now accept EITHER source (a
+  query-only read 403'd every real push and head-of-line-blocked the AS transaction).
+  (2) The TS outbox `JSON.stringify`/`JSON.parse` round-trip corrupted binary `media[].data`
+  (Uint8Array/Buffer -> object with no `byteLength`, so uploads silently dropped); a base64
+  `OutboundWire` codec in `packages/core/src/matrix/pipeline.ts` now preserves bytes
+  end-to-end (encode at enqueue, decode at the adapter sender).
+
 ## Pins
-### Resolved & in use (Batches A–E: core parity + persistence + matrix layer + backend + adapter/boot)
+### Resolved & in use (M4 Batches A–E + M5 Batch A: core parity + persistence + matrix layer + backend + adapter/boot + live matrix-sdk client)
 | Crate | Version | Role | Notes |
 |---|---|---|---|
 | `serde` | `1` (derive) | typed contracts / fixture (de)serialization | workspace dep |
@@ -51,11 +82,13 @@
 | `async-trait` | `0.1` (resolves `0.1.95`) | dyn-erase the `MatrixClient` port | native async-fn-in-trait is not dyn-compatible |
 | `tempfile` | `3` (resolves `3.27.0`) | hermetic temp dirs for store/journal parity tests | dev-dependency |
 | `tower` | `0.5` (util, resolves `0.5.3`) | `ServiceExt::oneshot` in-process axum router test | dev-dependency |
+| `matrix-sdk` | `=0.21.0` (default-features off, `rustls-aws-lc-rs`) | **M5 Batch A**: live-client BACKBONE for `LiveMatrixClient` — validated homeserver URL + shared connection-pooled `reqwest` (`http_client().raw()`); typed single-user/sync APIs NOT used (unsuitable for an appservice acting as many ghosts) | `matrix/live_client.rs`; rustls, no openssl |
+| `reqwest` | `0.13` (default-features off, `json`+`query`) | **M5 Batch A**: AS Client-Server API calls over the matrix-sdk shared handle — `Authorization: Bearer <as_token>` + `?user_id=<ghost>` impersonation override; authenticated media `/_matrix/client/v1/media/*`; 429/5xx retry with exponential backoff honouring `Retry-After` | feature-unified to matrix-sdk's reqwest |
 
 ### Not adopted (design premises found broken, or unnecessary for the DoD)
 | Crate | Version (crates.io today) | Batch | Disposition |
 |---|---|---|---|
-| `matrix-sdk` | `0.21.0` | E | **NOT adopted** — the bridge stays offline behind the `MatrixClient` port + `FakeMatrixClient`; a live Synapse client is not required by the DoD (personal-WeChat gated off, no live testing). |
+| ~~`matrix-sdk`~~ | `=0.21.0` | E→**M5 A** | **MOVED to "Resolved & in use"** at M5 Batch A — now the live-client backbone (was deferred at M4 when no live Synapse path was required). See M5.0 above. |
 | `matrix-sdk-appservice` | `0.0.1-reserved` | C | **UNPUBLISHED** — axum E.1 hand-rolled receiver instead (`matrix/receiver.rs`). |
 | `ruma` | — | C | **NOT adopted** — minimal hand-rolled `serde` event types (`matrix/events.rs`). |
 | `anyhow` / `tracing` | `1` / `0.1` | E | **NOT adopted** — `thiserror` typed errors + `eprintln!` boot diagnostics keep the dep tree light. |
