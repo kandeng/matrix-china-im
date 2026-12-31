@@ -17,6 +17,7 @@ import { createServer, type Server, type IncomingMessage, type ServerResponse } 
 import { readFileSync } from "node:fs";
 import type { Platform } from "../types.js";
 import type { MappingStore, PortalRow } from "../store.js";
+import type { HealthReport } from "../health.js";
 import { PLATFORM_PREFIX } from "../ids.js";
 import { asBotMxid } from "../registration.js";
 
@@ -132,6 +133,22 @@ export interface OutboundHandler {
 }
 
 /**
+ * The control-room sink (DESIGN.md G.3 / I.11, M6). When an admitted event's room
+ * is a configured control room, {@link processTransaction} hands it here INSTEAD
+ * of forwarding it to a platform. Declared structurally (not imported from
+ * `control-room-runtime.ts`) so the pure receiver never depends on the runtime
+ * dispatcher — avoiding an import cycle.
+ */
+export interface ControlRoomSink {
+  /** True when `roomId` is one of the configured control rooms. */
+  isControlRoom(roomId: string): boolean;
+  /** Accept a control-room event for (async) command dispatch. */
+  submit(event: MatrixEvent): void;
+  /** Await all in-flight control-room dispatches (drain/settle determinism). */
+  settle(): Promise<void>;
+}
+
+/**
  * Extract the localpart from an `@local:domain` MXID (`null` when malformed).
  * Private: the receiver only needs it for the echo guard, and the core already
  * exports a (more lenient) `localpart` from `sender-prefix.ts`. This variant keeps
@@ -212,6 +229,7 @@ export function processTransaction(
   store: MappingStore,
   dedup: TxnDeduper,
   handler: OutboundHandler,
+  controlRoom?: ControlRoomSink,
 ): TransactionReport {
   // 1. hs_token verify — a mismatch is a hard reject.
   if (accessToken !== cfg.hsToken) {
@@ -230,6 +248,13 @@ export function processTransaction(
     }
     if (isOwnSender(event.sender, cfg)) {
       report.skipped += 1;
+      continue;
+    }
+    // G.3/I.11: a control-room event is dispatched to the operator command
+    // handler, NOT forwarded to a platform (checked before the portal lookup).
+    if (controlRoom && controlRoom.isControlRoom(event.roomId)) {
+      controlRoom.submit(event);
+      report.admitted += 1;
       continue;
     }
     const portal = store.getPortalByRoom(event.roomId);
@@ -302,6 +327,18 @@ export interface AppserviceRunnerOptions {
   handler: OutboundHandler;
   /** Bounds the in-process `txnId` LRU (H.4). Default 4096. */
   dedupCap?: number | undefined;
+  /** G.3/I.11 control-room sink (M6). When absent, control rooms are not honored. */
+  controlRoom?: ControlRoomSink | undefined;
+  /**
+   * I.1 `/health` provider (M6). When present, `GET /health` is served on the SAME
+   * loopback listener; the report's `httpStatus` drives the response code.
+   */
+  health?: (() => HealthReport | Promise<HealthReport>) | undefined;
+  /**
+   * I.6 Tier-2 `/metrics` provider (M6). When present (Prometheus enabled),
+   * `GET /metrics` returns the text exposition; when absent the route 404s.
+   */
+  metrics?: (() => string) | undefined;
 }
 
 const TXN_PATH_RE = /^\/_matrix\/app\/v1\/transactions\/([^/]+)$/;
@@ -316,6 +353,9 @@ export class AppserviceRunner {
   private readonly store: MappingStore;
   private readonly handler: OutboundHandler;
   private readonly dedup: TxnDeduper;
+  private readonly controlRoom: ControlRoomSink | undefined;
+  private readonly health: (() => HealthReport | Promise<HealthReport>) | undefined;
+  private readonly metrics: (() => string) | undefined;
   private server: Server | undefined;
 
   constructor(opts: AppserviceRunnerOptions) {
@@ -323,11 +363,28 @@ export class AppserviceRunner {
     this.store = opts.store;
     this.handler = opts.handler;
     this.dedup = new TxnDeduper(opts.dedupCap ?? 4096);
+    this.controlRoom = opts.controlRoom;
+    this.health = opts.health;
+    this.metrics = opts.metrics;
   }
 
   /** Run one parsed transaction through the pure pipeline. */
   process(txnId: string, accessToken: string, transaction: AppserviceTransaction): TransactionReport {
-    return processTransaction(this.cfg, txnId, accessToken, transaction, this.store, this.dedup, this.handler);
+    return processTransaction(
+      this.cfg,
+      txnId,
+      accessToken,
+      transaction,
+      this.store,
+      this.dedup,
+      this.handler,
+      this.controlRoom,
+    );
+  }
+
+  /** Await all in-flight control-room dispatches (no-op when unset). */
+  async settle(): Promise<void> {
+    await this.controlRoom?.settle();
   }
 
   /** The `node:http` request listener (exposed for in-process testing). */
@@ -339,10 +396,29 @@ export class AppserviceRunner {
 
   private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? "/", "http://localhost");
+    // I.1 `/health` + I.6 Tier-2 `/metrics` share the SAME loopback listener (M6).
+    if (req.method === "GET" && url.pathname === "/health") {
+      if (!this.health) {
+        writeNotFound(res);
+        return;
+      }
+      const report = await this.health();
+      res.writeHead(report.httpStatus, { "content-type": "application/json" });
+      res.end(JSON.stringify(report));
+      return;
+    }
+    if (req.method === "GET" && url.pathname === "/metrics") {
+      if (!this.metrics) {
+        writeNotFound(res);
+        return;
+      }
+      res.writeHead(200, { "content-type": "text/plain; version=0.0.4; charset=utf-8" });
+      res.end(this.metrics());
+      return;
+    }
     const match = TXN_PATH_RE.exec(url.pathname);
     if (!match || req.method !== "PUT") {
-      res.writeHead(404, { "content-type": "application/json" });
-      res.end(JSON.stringify({ errcode: "M_NOT_FOUND", error: "unknown endpoint" }));
+      writeNotFound(res);
       return;
     }
     const txnId = decodeURIComponent(match[1]);
@@ -387,6 +463,12 @@ export class AppserviceRunner {
       server.close(() => resolve());
     });
   }
+}
+
+/** Write the standard `M_NOT_FOUND` 404 (unknown endpoint / disabled route). */
+function writeNotFound(res: ServerResponse): void {
+  res.writeHead(404, { "content-type": "application/json" });
+  res.end(JSON.stringify({ errcode: "M_NOT_FOUND", error: "unknown endpoint" }));
 }
 
 function readBody(req: IncomingMessage): Promise<string> {

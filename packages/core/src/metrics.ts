@@ -176,3 +176,108 @@ export function createBridgeRegistry(): MetricsRegistry {
   for (const def of BRIDGE_METRICS) reg.define(def);
   return reg;
 }
+
+/**
+ * A per-bridge, typed facade over a {@link MetricsRegistry}. It binds the
+ * `platform` label once so the runtime/pipeline code never hard-codes metric
+ * names or label sets (keeping the I.6 catalog in exactly one place). Every
+ * method is a no-op-safe increment/gauge-set; the underlying registry still
+ * enforces counter/gauge typing.
+ */
+export class BridgeMetrics {
+  constructor(
+    private readonly reg: MetricsRegistry,
+    private readonly platform: string,
+  ) {}
+
+  /** The underlying registry (for `/metrics` serialization + tests). */
+  registry(): MetricsRegistry {
+    return this.reg;
+  }
+
+  private labels(extra: LabelValues = {}): LabelValues {
+    return { platform: this.platform, ...extra };
+  }
+
+  // -- I.6 counters ----------------------------------------------------------
+
+  /** A remote -> Matrix message was bridged. */
+  messageIn(): void {
+    this.reg.inc("matrix_china_messages_total", this.labels({ direction: "in" }));
+  }
+  /** A Matrix -> remote message was bridged. */
+  messageOut(): void {
+    this.reg.inc("matrix_china_messages_total", this.labels({ direction: "out" }));
+  }
+  /** A media transfer failed with the given MEDIA-* code. */
+  mediaFailure(code: string): void {
+    this.reg.inc("matrix_china_media_failures_total", this.labels({ code }));
+  }
+  /** A thumbnail generation failed. */
+  thumbnailFailure(): void {
+    this.reg.inc("matrix_china_thumbnail_failures_total", this.labels());
+  }
+  /** The adapter disconnected. */
+  disconnect(): void {
+    this.reg.inc("matrix_china_disconnects_total", this.labels());
+  }
+  /** An inbound message was dropped by dedup. */
+  dedupDropped(): void {
+    this.reg.inc("matrix_china_dedup_dropped_total", this.labels());
+  }
+  /** An outbox row was re-scheduled for retry. */
+  outboxRetry(): void {
+    this.reg.inc("matrix_china_outbox_retries_total", this.labels());
+  }
+  /** An unauthorized control-room command was rejected (I.11 alert metric). */
+  controlRoomUnauthorized(reason: string): void {
+    this.reg.inc("matrix_china_control_room_unauthorized_total", this.labels({ reason }));
+  }
+
+  // -- I.6 gauges ------------------------------------------------------------
+
+  /** Adapter connection state (1 connected, 0 not). */
+  setConnected(connected: boolean): void {
+    this.reg.set("matrix_china_connected", this.labels(), connected ? 1 : 0);
+  }
+  /** Current outbox queue depth. */
+  setOutboxDepth(depth: number): void {
+    this.reg.set("matrix_china_outbox_depth", this.labels(), depth);
+  }
+  /** Current inbound queue depth. */
+  setInboundQueueDepth(depth: number): void {
+    this.reg.set("matrix_china_inbound_queue_depth", this.labels(), depth);
+  }
+  /** Adapter sync cursor lag in seconds. */
+  setCursorLag(seconds: number): void {
+    this.reg.set("matrix_china_cursor_lag_seconds", this.labels(), seconds);
+  }
+  /** Media cache size in bytes. */
+  setMediaCacheBytes(bytes: number): void {
+    this.reg.set("matrix_china_media_cache_bytes", this.labels(), bytes);
+  }
+
+  /** Serialize the whole registry to the Prometheus text exposition format. */
+  serialize(): string {
+    return this.reg.serialize();
+  }
+
+  /**
+   * I.6 Tier-1: a compact `k=v` line of the key counters/gauges for periodic
+   * structured logging (always-on, no Prometheus scrape required). Metrics with a
+   * free-form label (`media_failures{code}`, `control_room_unauthorized{reason}`)
+   * are omitted here — they are exposed in full via `/metrics`.
+   */
+  tier1Line(): string {
+    const p: LabelValues = { platform: this.platform };
+    return [
+      `platform=${this.platform}`,
+      `messages_in=${this.reg.get("matrix_china_messages_total", { ...p, direction: "in" })}`,
+      `messages_out=${this.reg.get("matrix_china_messages_total", { ...p, direction: "out" })}`,
+      `disconnects=${this.reg.get("matrix_china_disconnects_total", p)}`,
+      `dedup_dropped=${this.reg.get("matrix_china_dedup_dropped_total", p)}`,
+      `outbox_retries=${this.reg.get("matrix_china_outbox_retries_total", p)}`,
+      `connected=${this.reg.get("matrix_china_connected", p)}`,
+    ].join(" ");
+  }
+}

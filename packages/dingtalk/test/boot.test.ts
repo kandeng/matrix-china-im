@@ -4,6 +4,7 @@ import {
   buildRegistrationYaml,
   createDingtalkRuntime,
   dingtalkPortalConfig,
+  dingtalkLoginNotice,
 } from "../src/main.js";
 import { createDingtalkAdapter } from "../src/adapter.js";
 import { DEFAULT_DINGTALK_BRIDGE_CONFIG, type DingtalkBridgeConfig } from "../src/config.js";
@@ -78,6 +79,24 @@ describe("dingtalk boot: buildRegistrationYaml", () => {
 
   it("portal config carries the DingTalk AS bot MXID", () => {
     expect(dingtalkPortalConfig("localhost").asBotMxid).toBe("@matrix-china-dingtalk:localhost");
+  });
+});
+
+describe("dingtalk boot: dingtalkLoginNotice (I.11 credential-based login, M6)", () => {
+  it("is always an m.notice reporting the live connection state (NOTICE-1)", () => {
+    const online = dingtalkLoginNotice("dingtalk", true);
+    expect(online.msgtype).toBe("m.notice");
+    expect(online.body).toContain("online");
+    expect(online.body).toContain("DINGTALK_CLIENT_ID");
+    const offline = dingtalkLoginNotice("dingtalk", false);
+    expect(offline.msgtype).toBe("m.notice");
+    expect(offline.body).toContain("offline");
+  });
+
+  it("declines a platform this bridge does not manage", () => {
+    const out = dingtalkLoginNotice("wecom", true);
+    expect(out.msgtype).toBe("m.notice");
+    expect(out.body).toContain('does not manage the "wecom" platform');
   });
 });
 

@@ -48,6 +48,7 @@ import {
 } from "../media.js";
 import { buildInReplyTo, reverseMapReply } from "../relates.js";
 import { resolveSenderDisplayName, type RoomMemberState } from "../sender-prefix.js";
+import type { BridgeMetrics } from "../metrics.js";
 import type { MatrixClient } from "./client.js";
 import { type MatrixEvent, isRoomMessage, msgtype, body } from "./appservice.js";
 import type { OutboundHandler } from "./appservice.js";
@@ -64,6 +65,8 @@ export interface InboundPipelineDeps {
   portalConfig: PortalConfig;
   mediaConfig?: MediaConfig;
   now?: () => number;
+  /** Optional I.6 metrics facade (message-in / dedup-drop / media-failure). */
+  metrics?: BridgeMetrics | undefined;
 }
 
 /**
@@ -78,6 +81,7 @@ export class InboundPipeline {
   private readonly portalCfg: PortalConfig;
   private readonly mediaCfg: MediaConfig;
   private readonly now: () => number;
+  private readonly metrics: BridgeMetrics | undefined;
 
   constructor(deps: InboundPipelineDeps) {
     this.client = deps.client;
@@ -86,13 +90,18 @@ export class InboundPipeline {
     this.portalCfg = deps.portalConfig;
     this.mediaCfg = deps.mediaConfig ?? DEFAULT_MEDIA_CONFIG;
     this.now = deps.now ?? (() => Date.now());
+    this.metrics = deps.metrics;
   }
 
   /** Process one inbound message end-to-end. */
   async handle(msg: InboundMessage): Promise<void> {
     const now = this.now();
     // DEDUP-1: an inbound replay within TTL is a no-op.
-    if (this.dedup.isInboundDuplicate(msg.platform, msg.remoteMessageId, now)) return;
+    if (this.dedup.isInboundDuplicate(msg.platform, msg.remoteMessageId, now)) {
+      this.metrics?.dedupDropped();
+      return;
+    }
+    this.metrics?.messageIn();
 
     const roomId = await this.ensurePortal(msg, now);
     const ghost = await this.ensureGhost(msg, roomId, now);
@@ -230,6 +239,7 @@ export class InboundPipeline {
       sizeBytes: att.data.length,
       limitBytes: this.mediaCfg.maxBytes,
     });
+    this.metrics?.mediaFailure(code);
     await this.client.sendEvent(
       roomId,
       ghost,
@@ -249,6 +259,8 @@ export interface MatrixToRemoteDeps {
   dispatcher: OutboundDispatcher;
   /** Sender display-name cap (G.4 / SANITIZE). Default 100. */
   maxLength?: number;
+  /** Optional I.6 metrics facade (message-out). */
+  metrics?: BridgeMetrics | undefined;
 }
 
 const MEDIA_MSGTYPES = new Set(["m.image", "m.video", "m.audio", "m.file"]);
@@ -275,6 +287,7 @@ export class MatrixToRemoteHandler implements OutboundHandler {
   private readonly store: MappingStore;
   private readonly dispatcher: OutboundDispatcher;
   private readonly maxLength: number;
+  private readonly metrics: BridgeMetrics | undefined;
   private readonly inflight = new Set<Promise<void>>();
 
   constructor(deps: MatrixToRemoteDeps) {
@@ -282,6 +295,7 @@ export class MatrixToRemoteHandler implements OutboundHandler {
     this.store = deps.store;
     this.dispatcher = deps.dispatcher;
     this.maxLength = deps.maxLength ?? 100;
+    this.metrics = deps.metrics;
   }
 
   /** {@link OutboundHandler} contract: kick off the async map + enqueue. */
@@ -294,6 +308,7 @@ export class MatrixToRemoteHandler implements OutboundHandler {
             portal.remoteConversationId,
             encodeOutboundPayload(out),
           );
+          this.metrics?.messageOut();
         }
       })
       .catch(() => {

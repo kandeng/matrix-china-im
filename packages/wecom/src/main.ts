@@ -17,8 +17,11 @@
  */
 import {
   asBotMxid,
+  controlRoomAliasLocalpart,
   createAppserviceIntentFactory,
+  createBridgeRegistry,
   createBridgeRuntime,
+  loadOperatorConfigFromEnv,
   AppserviceMatrixClient,
   BridgeRuntime,
   DEFAULT_PORTAL_CONFIG,
@@ -26,8 +29,11 @@ import {
   loadRegistration,
   serializeRegistration,
   SqliteMappingStore,
+  type ControlRoomRuntimeConfig,
   type MatrixClient,
   type MappingStore,
+  type MetricsRegistry,
+  type NoticeEvent,
   type Platform,
   type PortalConfig,
   type RemoteAdapter,
@@ -36,6 +42,7 @@ import {
 import { createWecomAdapter } from "./adapter.js";
 import { loadWecomConfigFromEnv } from "./config.js";
 import { ADAPTER } from "./index.js";
+import { wecomLogger } from "./logger.js";
 
 /** Bridge version stamped into the portal state event. */
 export const BRIDGE_VERSION = "0.0.0";
@@ -114,6 +121,14 @@ export interface WecomRuntimeOptions {
   now?: () => number;
   rng?: () => number;
   log?: (message: string) => void;
+  /** I.6 metrics registry (M6). When present, counters/gauges are populated. */
+  metrics?: MetricsRegistry | undefined;
+  /** Gate the Tier-2 `GET /metrics` route (default true when `metrics` is set). */
+  metricsEnabled?: boolean | undefined;
+  /** I.1 `/health` stall threshold in ms (M6). */
+  healthStallThresholdMs?: number | undefined;
+  /** G.3/I.11 control-room wiring (M6). */
+  controlRoom?: ControlRoomRuntimeConfig | undefined;
 }
 
 /**
@@ -135,6 +150,10 @@ export function createWecomRuntime(opts: WecomRuntimeOptions): BridgeRuntime {
     now: opts.now,
     rng: opts.rng,
     log: opts.log,
+    metrics: opts.metrics,
+    metricsEnabled: opts.metricsEnabled,
+    healthStallThresholdMs: opts.healthStallThresholdMs,
+    controlRoom: opts.controlRoom,
   });
 }
 
@@ -143,13 +162,42 @@ function openStore(path: string): MappingStore {
   return new SqliteMappingStore(path);
 }
 
+/**
+ * I.11 `!wecom login` handler (M6). WeCom is credential-based (no interactive
+ * login), so this is an honest notice: it reports the live connection state and
+ * points the operator at the env knobs to re-authenticate. Never actionable text
+ * (NOTICE-1: always `m.notice`, avoiding a bot↔bot loop).
+ */
+export function wecomLoginNotice(
+  platform: string,
+  connected: boolean,
+): NoticeEvent {
+  if (platform !== ADAPTER.platform) {
+    return {
+      msgtype: "m.notice",
+      body: `This bridge does not manage the "${platform}" platform.`,
+    };
+  }
+  return {
+    msgtype: "m.notice",
+    body:
+      `WeCom uses credential-based authentication (no interactive login). ` +
+      `Connection: ${connected ? "online" : "offline"}. To re-authenticate, ` +
+      `update the WECOM_* credentials (WECOM_BOT_ID + WECOM_SECRET for ws mode, ` +
+      `or WECOM_TOKEN + WECOM_ENCODING_AES_KEY for webhook mode) in the ` +
+      `environment and restart the bridge.`,
+  };
+}
+
 /** The live `serve` entrypoint (side-effecting). */
 async function serve(opts: BootArgs): Promise<void> {
   if (!opts.registrationPath) {
     throw new Error("serve requires --registration <path>");
   }
+  const logger = wecomLogger;
   const reg = loadRegistration(opts.registrationPath);
   const config = loadWecomConfigFromEnv();
+  const operator = loadOperatorConfigFromEnv();
   const store = openStore(opts.storePath);
   const adapter = createWecomAdapter(config);
   const botUserId = asBotMxid(ADAPTER.platform, opts.homeserver);
@@ -163,18 +211,39 @@ async function serve(opts: BootArgs): Promise<void> {
     botUserId,
     intents,
   });
+  const metrics = createBridgeRegistry();
   const runtime = createWecomRuntime({
     adapter,
     client,
     store,
     registration: reg,
     homeserver: opts.homeserver,
-    log: (m) => process.stderr.write(`[wecom] ${m}\n`),
+    log: (m) => logger.info(m),
+    metrics,
+    metricsEnabled: operator.metricsPrometheusEnabled,
+    healthStallThresholdMs: operator.healthStallThresholdMs,
+    controlRoom: {
+      authz: operator.authz,
+      botUserId,
+      login: (platform) =>
+        wecomLoginNotice(platform, adapter.getStatus().connected),
+      provisionAliasLocalpart: controlRoomAliasLocalpart(ADAPTER.platform),
+    },
   });
   const port = await runtime.start(opts.port);
-  process.stderr.write(`[wecom] appservice listening on 127.0.0.1:${port}\n`);
+  logger.info(`appservice listening on 127.0.0.1:${port}`);
+  let ticks = 0;
   const timer = setInterval(() => {
-    void runtime.tick().catch((e) => process.stderr.write(`[wecom] tick error: ${String(e)}\n`));
+    void runtime
+      .tick()
+      .then(() => {
+        ticks += 1;
+        // I.6 Tier-1: a periodic compact k=v metrics line into the structured log.
+        if (ticks % 30 === 0) {
+          logger.info(`metrics ${runtime.metrics?.tier1Line() ?? ""}`);
+        }
+      })
+      .catch((e) => logger.error(`tick error: ${String(e)}`));
   }, 1000);
   const shutdown = (): void => {
     clearInterval(timer);
@@ -201,7 +270,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
 // Run only when executed directly (not when imported by a test).
 if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) {
   void main().catch((err) => {
-    process.stderr.write(`[wecom] fatal: ${String(err)}\n`);
+    wecomLogger.error(`fatal: ${String(err)}`);
     process.exit(1);
   });
 }

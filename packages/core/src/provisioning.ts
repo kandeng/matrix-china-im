@@ -80,6 +80,13 @@ export interface CreateRoomRequest {
   power_level_content_override: PowerLevels;
   initial_state: InitialStateEvent[];
   invite: string[];
+  /**
+   * Optional canonical alias localpart (M6/I.11 control room). When present the
+   * homeserver registers `#<room_alias_name>:<domain>` for the new room; the
+   * bridge reserves this alias namespace in its registration so Synapse pushes
+   * control-room events to the appservice.
+   */
+  room_alias_name?: string;
 }
 
 export interface PortalParams {
@@ -175,6 +182,83 @@ export function buildPortalCreationRequest(
     initial_state,
     invite: Object.keys(cfg.autoInviteUsers),
   };
+}
+
+/// ---------------------------------------------------------------------------
+/// M6/I.11 control-room provisioning.
+/// ---------------------------------------------------------------------------
+
+/** Parameters for creating a bridge-owned control room (I.11). */
+export interface ControlRoomParams {
+  /** Canonical alias localpart (`matrix-china-<label>-control`). */
+  aliasLocalpart: string;
+  /** Operator MXIDs to invite (and grant the write power level). */
+  admins: readonly string[];
+  /** PL minimum for read/write commands (`control_room_min_pl_write`, default 50). */
+  minPlWrite: number;
+}
+
+/**
+ * I.11: build the create-room request for a bridge-owned control room. Invite-only
+ * and private; the AS bot is the creator at PL 100; every configured admin is
+ * invited and raised to at least `minPlWrite` so their commands clear the PL gate.
+ * The canonical alias is registered so Synapse pushes control-room events to the
+ * appservice (a `users`-only namespace would NOT deliver an operator's `!status`).
+ */
+export function buildControlRoomCreationRequest(
+  params: ControlRoomParams,
+  cfg: PortalConfig,
+): CreateRoomRequest {
+  const users: Record<string, number> = { [cfg.asBotMxid]: 100 };
+  for (const admin of params.admins) {
+    users[admin] = Math.max(params.minPlWrite, users[admin] ?? 0);
+  }
+  const powerLevels: PowerLevels = {
+    ban: 50,
+    kick: 50,
+    invite: 50,
+    redact: 50,
+    events_default: 0,
+    state_default: 50,
+    users_default: 0,
+    users,
+  };
+  const platform = platformFromAlias(params.aliasLocalpart);
+  const label = platform ? DISPLAY_LABEL[platform] : "Bridge";
+  return {
+    preset: "private_chat",
+    visibility: "private",
+    name: `${label} Control Room`,
+    topic: "matrix-china bridge operator control room",
+    power_level_content_override: powerLevels,
+    initial_state: [
+      {
+        type: "m.room.history_visibility",
+        state_key: "",
+        content: { history_visibility: cfg.historyVisibility },
+      },
+      {
+        type: "m.room.join_rules",
+        state_key: "",
+        content: { join_rule: "invite" },
+      },
+      {
+        type: "m.room.guest_access",
+        state_key: "",
+        content: { guest_access: "forbidden" },
+      },
+    ],
+    invite: [...params.admins],
+    room_alias_name: params.aliasLocalpart,
+  };
+}
+
+/** Best-effort platform label recovery from a control-room alias localpart. */
+function platformFromAlias(aliasLocalpart: string): Platform | undefined {
+  for (const [platform, label] of Object.entries(DISPLAY_LABEL) as Array<[Platform, string]>) {
+    if (aliasLocalpart === `matrix-china-${label.toLowerCase()}-control`) return platform;
+  }
+  return undefined;
 }
 
 export interface GhostProfile {

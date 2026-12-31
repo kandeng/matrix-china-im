@@ -4,6 +4,7 @@
  */
 import type { Platform, SendResult } from "./types.js";
 import type { MappingStore } from "./store.js";
+import type { BridgeMetrics } from "./metrics.js";
 
 export interface OutboxConfig {
   maxAttempts: number;
@@ -58,6 +59,7 @@ export class Outbox {
     private cfg: OutboxConfig = DEFAULT_OUTBOX_CONFIG,
     private now: () => number = () => Date.now(),
     private rng: () => number = Math.random,
+    private metrics?: BridgeMetrics,
   ) {}
 
   enqueue(platform: Platform, remoteConversationId: string, payloadJson: string): number {
@@ -100,6 +102,7 @@ export class Outbox {
       } else {
         const delay = backoffDelay(attempts, this.cfg, this.rng);
         this.store.outboxUpdate(row.id, attempts, this.now() + delay);
+        this.metrics?.outboxRetry();
       }
     }
   }

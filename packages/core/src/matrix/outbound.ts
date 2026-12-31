@@ -10,6 +10,7 @@
  */
 import type { Platform, SendResult } from "../types.js";
 import type { MappingStore } from "../store.js";
+import type { BridgeMetrics } from "../metrics.js";
 import { Outbox, DEFAULT_OUTBOX_CONFIG, type OutboxConfig } from "../outbox.js";
 import { MatrixError, type MatrixClient } from "./client.js";
 
@@ -85,8 +86,9 @@ export class OutboundDispatcher {
     cfg: OutboxConfig = DEFAULT_OUTBOX_CONFIG,
     now: () => number = () => Date.now(),
     rng: () => number = Math.random,
+    metrics?: BridgeMetrics,
   ) {
-    this.outbox = new Outbox(store, cfg, now, rng);
+    this.outbox = new Outbox(store, cfg, now, rng, metrics);
   }
 
   /** Enqueue one payload for a conversation; returns the outbox row id. */

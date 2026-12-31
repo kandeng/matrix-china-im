@@ -29,6 +29,7 @@ export * from "./sqlite-store.js";
 export * from "./registration.js";
 export * from "./health.js";
 export * from "./metrics.js";
+export * from "./operator-config.js";
 export * from "./provisioning.js";
 export * from "./control-room.js";
 export * from "./card.js";

@@ -15,6 +15,8 @@
  *   download, QUOTE-3 reverse-map -> FIFO dispatcher), plus {@link createAdapterSender}.
  * - `runtime.js`: {@link BridgeRuntime} composing adapter + client + store +
  *   receiver + pipelines into one start/tick/stop lifecycle.
+ * - `control-room-runtime.js`: {@link ControlRoomDispatcher} — the G.3/I.11
+ *   control-room sink wiring the pure command surface to a live client (M6).
  * - `live.js`: the LIVE {@link IntentFactory} over `@vector-im/matrix-bot-sdk`
  *   (imported *dynamically*, so the offline barrel never loads the CJS SDK).
  *
@@ -26,5 +28,6 @@ export * from "./client.js";
 export * from "./appservice.js";
 export * from "./outbound.js";
 export * from "./pipeline.js";
+export * from "./control-room-runtime.js";
 export * from "./runtime.js";
 export * from "./live.js";
