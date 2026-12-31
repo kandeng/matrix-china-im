@@ -1,25 +1,333 @@
 # Deployment & operations
 
-> **Status: stub.** Completed at **M8.1** (DESIGN.md I.2-I.9). The systemd units,
-> env templates, and helper scripts already exist under [`../deploy/`](../deploy/).
+> **Status: complete (M8).** This is the operator runbook for the three bridges
+> (WeChat=Rust `:9001`, WeCom=TS `:9002`, DingTalk=TS `:9003`). It covers DESIGN.md
+> **I.2-I.10**: install, secrets/permissions, FFmpeg, safe stop, metrics, backup &
+> restore, log rotation, the single-host loopback assumption, and full Synapse
+> wiring. The units, env templates, and helper scripts live under
+> [`../deploy/`](../deploy/). The M6 operator-control sections (control room,
+> `/health`, `/metrics`, Prometheus scrape, structured logs) follow below.
+>
+> **systemd is the only supported deployment path in v1.** Container images are
+> deferred (see [I.9](#i9-single-host-loopback--docker-deferred)).
 
 | Topic | Ref | Where |
 |---|---|---|
-| systemd user units + target | I.2 | `deploy/systemd/` |
+| Install runbook (user units + linger) | I.2 | [below](#install-runbook-systemd--user) |
+| System-service conversion (boot-time) | I.2 | [below](#converting-to-a-system-service-boot-at-multi-user) |
 | Synapse readiness gate (`ExecStartPre`) | I.2 | `deploy/scripts/wait-for-synapse.sh` |
 | Secrets handling (0600 env, gitignored, log redaction) | I.3 | `deploy/env/*.env.example` |
 | FFmpeg dependency | I.4 | `deploy/scripts/check-deps.sh` |
-| Safe stop (port sweep) | I.5 | `deploy/scripts/stop.sh` |
+| Safe stop (PID-file identity + port sweep) | I.5 | `deploy/scripts/stop.sh` |
 | Metrics (Prometheus) | I.6 | bridge `METRICS_PROMETHEUS_ENABLED` |
-| Backup (SQLite mapping store) | I.7 | _M8.1_ |
-| Log rotation (journald) | I.8 | _M8.1_ |
-| Single-host loopback assumption | I.9 | `deploy/docker-compose.yml` |
-| Fail-closed exit codes (EX_CONFIG=78) | I.10 | systemd `RestartPreventExitStatus` |
-| Control room | I.11 | `CONTROL_ROOM_*` env |
+| Backup / restore / upgrade (SQLCipher caveat) | I.7 | [below](#i7-backup-restore--upgrade) |
+| Log rotation (journald) | I.8 | [below](#i8-log-rotation-journald) |
+| Single-host loopback + Docker-deferred | I.9 | [below](#i9-single-host-loopback--docker-deferred) |
+| Fail-closed config (`EX_CONFIG=78`, `--check-config`) | I.10 | systemd `RestartPreventExitStatus` |
+| Control room | I.11 | `CONTROL_ROOM_*` env (M6 section below) |
+| Synapse `homeserver.yaml` wiring | Part E | [below](#synapse-homeserveryaml-wiring-part-e) |
+| Personal-WeChat opt-in (EXPERIMENTAL) | Part N | [below](#personal-wechat-opt-in-experimental) |
 
-_Note: `systemctl --user` services need `loginctl enable-linger` to survive SSH
-disconnect. `systemctl --user stop` is a no-op for hand-started processes - use
-`deploy/scripts/stop.sh` (port sweep) as the reliable backstop._
+## Install runbook (systemd `--user`)
+
+The units run in the **user** scope by default (frozen DESIGN I.2). Prerequisites:
+Ubuntu 22.04, `node` on `/usr/bin/node` (TS bridges), a built Rust binary
+(`crates/wechat-bridge/target/release/matrix-china-wechat`), `ffmpeg`, and a
+reachable Synapse at `http://127.0.0.1:8008`.
+
+1. **Build.** `pnpm install && pnpm -r build` (produces `packages/*/dist/main.js`);
+   `cargo build --release -p matrix-china-wechat` (produces the Rust binary).
+2. **Install FFmpeg (I.4).** `sudo apt-get install -y ffmpeg`; confirm with
+   `deploy/scripts/check-deps.sh` (also wired as an `ExecStartPre`).
+3. **Create the env files (I.3).** For each bridge copy the template and lock it
+   down; fill in the real secrets:
+   ```bash
+   cd ~/matrix-china-im/deploy/env
+   for b in wechat wecom dingtalk; do
+     cp "$b.env.example" "$b.env"; chmod 0600 "$b.env"
+   done
+   chmod 0700 ~/matrix-china-im/deploy/env
+   ```
+   Set `DOMAIN`, the platform credentials, and reconcile `AS_TOKEN`/`HS_TOKEN`
+   with the generated registrations (next step).
+4. **Generate the registrations + wire Synapse** — see
+   [Synapse homeserver.yaml wiring](#synapse-homeserveryaml-wiring-part-e).
+5. **Install the units.**
+   ```bash
+   mkdir -p ~/.config/systemd/user
+   cp ~/matrix-china-im/deploy/systemd/*.service \
+      ~/matrix-china-im/deploy/systemd/im-bridges.target \
+      ~/.config/systemd/user/
+   systemctl --user daemon-reload
+   ```
+6. **Enable linger** so `--user` units survive SSH disconnect and start at boot:
+   ```bash
+   loginctl enable-linger "$USER"
+   ```
+7. **Start.** Any subset is fine (the target is a convenience, not a coupling —
+   no `After=`/`Wants=` between bridges):
+   ```bash
+   systemctl --user start im-bridges.target          # all three
+   systemctl --user start wecom-bridge.service        # or just one
+   systemctl --user enable im-bridges.target           # start on boot
+   ```
+8. **Verify.** `systemctl --user status <bridge>`, then
+   `curl -s http://127.0.0.1:9002/health` (and `:9001`/`:9003`).
+   `journalctl --user -u wecom-bridge -f` tails the structured log.
+
+`systemctl --user stop` is a **no-op for hand-started processes** — use
+[`deploy/scripts/stop.sh`](#i5-safe-stop-stopsh) as the reliable backstop.
+
+## Converting to a system service (boot at `multi-user`)
+
+To run the bridges at boot **without** a logged-in user (server deploy), convert
+each unit to the **system** scope. Copy the units to `/etc/systemd/system/` and
+apply these deltas (the `%h`/`--user` assumptions become explicit):
+
+```ini
+# /etc/systemd/system/wecom-bridge.service  (system scope)
+[Unit]
+Description=matrix-china-wecom bridge (WeCom, official API)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=matrix-china                      # dedicated, unprivileged service user
+Group=matrix-china
+# Replace %h with the service user's home (or an absolute install prefix).
+EnvironmentFile=/home/matrix-china/matrix-china-im/deploy/env/wecom.env
+# I.2/I.5: the PID dir; StateDirectory gives the bridge a 0700 state root.
+RuntimeDirectory=matrix-china
+RuntimeDirectoryMode=0700
+StateDirectory=matrix-china-wechat      # 0700, owned by User= (SQLite/state_dir)
+ExecStartPre=/home/matrix-china/matrix-china-im/deploy/scripts/check-deps.sh
+ExecStartPre=/home/matrix-china/matrix-china-im/deploy/scripts/wait-for-synapse.sh
+ExecStart=/usr/bin/node /home/matrix-china/matrix-china-im/packages/wecom/dist/main.js --registration ${REGISTRATION_PATH}
+Restart=on-failure
+RestartSec=3
+RestartPreventExitStatus=78
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=wecom-bridge
+
+[Install]
+WantedBy=multi-user.target              # NOT default.target
+```
+
+Conversion checklist:
+- `User=`/`Group=` a **dedicated unprivileged** user; chown the install tree, the
+  env dir (`0700`), and each `*.env` (`0600`) to it.
+- Replace every `%h` with an absolute path (there is no user home expansion the
+  same way under a system unit unless `User=` has a home).
+- `StateDirectory=` (systemd-managed `0700` under `/var/lib/`) replaces the
+  `./state` default — point `WECHAT_STATE_DIR` / `--store` at it.
+- `WantedBy=multi-user.target`; enable with `sudo systemctl enable --now
+  wecom-bridge`. Linger is irrelevant at system scope.
+- Keep `RestartPreventExitStatus=78` (I.10) and the two `ExecStartPre` gates.
+- The `im-bridges.target` mirrors the same change (`WantedBy=multi-user.target`).
+
+## I.3 Secrets & file permissions
+
+- **Per-bridge isolated env files; never one shared `.env`.** Each unit has its
+  own `EnvironmentFile=` (`wechat.env`, `wecom.env`, `dingtalk.env`) because the
+  secret classes differ (DingTalk AppKey/Secret vs WeCom corp/AES/token vs WeChat
+  profile keys) plus each appservice's own `as_token`/`hs_token`.
+- **Permissions:** env/secret files `0600`, their directory `0700`, owned by the
+  service user. `registration.yaml` (holds `as_token`/`hs_token`) is `0600`,
+  generated, and **gitignored** — never commit it. The WeChat
+  `~/.local/share/agent-wechat/` tree stays `0700`/`0600` (D.3.1).
+- Prefer systemd `LoadCredentialEncrypted=` (systemd ≥ 250) for AS tokens; else
+  `EnvironmentFile=` at `0600`.
+- **Log redaction is mandatory:** the logger boundary redacts `*token*`,
+  `*secret*`, `*key*`, `*password*`, and QR payloads; no secret ever reaches a log
+  line or a control-room reply. Commit only `*.env.example` with placeholders.
+
+## I.4 Runtime dependencies (FFmpeg)
+
+- `ffmpeg`/`ffprobe` are required by **every** transcoding bridge (TS
+  `fluent-ffmpeg`, Rust `tokio::process::Command("ffmpeg")`) and are a **hard**
+  dependency for WeChat SILK voice notes.
+- Install `sudo apt-get install -y ffmpeg`; ensure it is on the **service user's**
+  `PATH` (systemd `Environment=PATH=…` or an absolute path).
+- `ExecStartPre=deploy/scripts/check-deps.sh` verifies it. On a missing binary the
+  bridge does **not** crash — `/health` reports `ffmpeg:false` and transcode
+  degrades to pass-through where no transcode is needed.
+
+## I.5 Safe stop (`stop.sh`)
+
+Because `systemctl --user stop` is a no-op for hand-started processes,
+`deploy/scripts/stop.sh` is the reliable backstop. It **never kills on a port
+number alone**:
+
+1. **PID file is the primary identity anchor.** Each bridge writes
+   `$XDG_RUNTIME_DIR/matrix-china/<bridge>.pid` on boot (systemd pre-creates the
+   dir via `RuntimeDirectory=matrix-china`). `stop.sh` reads it and **re-verifies
+   `/proc/<pid>/cmdline` still matches** the expected bridge **and** that the
+   process is owned by the current user (PID-reuse guard) before signalling.
+2. **Port sweep is fallback only** (hand-started procs that wrote no PID file):
+   `ss -lptnH 'sport = :900X'`, gated by the **same** identity check.
+3. **Identity gate — foreign holders are never killed.** A live holder whose
+   cmdline does not match the bridge is FOREIGN → **skip + loud WARN**
+   (`"port 9001 held by PID X — not a bridge; refusing to kill"`).
+4. **Signal ladder:** `SIGTERM` → wait `STOP_GRACE_SEC` (default 10, lets the
+   WeChat bridge flush its custody journal/outbox per D.3.1) → `SIGKILL` only if
+   still alive. Never lead with SIGKILL (breaks replay-safety).
+5. `--dry-run` reports intended actions without signalling; every decision is
+   logged (`[stop] …`).
+
+```bash
+deploy/scripts/stop.sh --dry-run    # preview
+STOP_GRACE_SEC=15 deploy/scripts/stop.sh
+```
+
+## I.7 Backup / restore / upgrade
+
+**Back up (per bridge):**
+1. The **SQLite mapping DB** via **`sqlite3 <db> ".backup <dest>"`** — online and
+   consistent. **Never** raw-copy a live DB (torn-write risk). The TS bridges take
+   the path from `--store` (default `:memory:` — set a real path in production);
+   the Rust bridge uses `WECHAT_STATE_DIR`.
+2. **`registration.yaml`** (`as_token`/`hs_token`, `0600`) — re-generable, but
+   keeping the tokens avoids re-registration churn in Synapse.
+3. The **env/secret files** via the operator's secret store.
+4. **WeChat only:** the `~/.local/share/agent-wechat/` tree (SQLCipher profile +
+   credentials + custody journal).
+
+**When:** before **every** upgrade (crate/npm/version bump) and any Part H schema
+migration, plus a daily schedule. Quiesce or use the online `.backup`.
+
+> **WeChat SQLCipher device-binding caveat (critical).** The profile DB is
+> WeChat-for-Linux-compatible and **device-bound** — it **cannot be restored onto
+> a different machine** (WeChat sees a new device → re-login/kick). A
+> WeChat-profile backup is therefore **same-host restore only** (rollback after a
+> failed upgrade), **not** a lift-and-shift; **migrating hosts = a fresh QR
+> re-login**. The bridge **SQLite mapping DB is portable**, so a host move =
+> re-login WeChat, then optionally restore the DB to preserve room/ghost mappings.
+
+**Restore:** stop bridge → restore SQLite → restore `registration.yaml` + env →
+(WeChat same-host) restore the agent-wechat tree at `0700`/`0600` → start →
+verify `/health`. Replay-safety (D7 custody journal + dedup) makes restore
+dup/loss-safe within the journal window. **Not backed up:** the Synapse media
+store/MXC (non-goal, F.3), the regenerable `media-cache`, temp files.
+
+**Upgrade runbook:** (1) read the `CHANGELOG`/migration note for the target
+version (K.1); (2) **back up** (above) — mandatory; (3) `systemctl --user stop
+<bridge>` (or `stop.sh`); (4) swap the binary/bundle; (5) apply any schema
+migration; (6) `--check-config` (I.10) then start; (7) verify `/health` + the M.2
+smoke subset. **Rollback:** stop → restore the pre-upgrade backup → start the
+previous version. **Personal-WeChat:** the device-bound SQLCipher profile means a
+same-host upgrade preserves the session, but a rollback that touched the profile
+may force a **QR re-login**; never move the profile to a different host.
+
+## I.8 Log rotation (journald)
+
+- **Default — journald (recommended).** pino/NDJSON → stdout; the unit sets
+  `StandardOutput=journal`. journald rotates via `/etc/systemd/journald.conf`
+  (`SystemMaxUse=` e.g. 500M-1G, `MaxRetentionSec=` e.g. 2wk-1mo,
+  `Compress=yes`). `--user` units log to the *user* journal → `loginctl
+  enable-linger` keeps it persistent. Query `journalctl --user -u wechat-bridge
+  -f`; vacuum with `journalctl --user --vacuum-size=500M`.
+- The bridges do **not** rotate their own files. NDJSON is byte/line-safe to
+  rotate (no multi-line records); **no pretty-print in production**; level via
+  `LOG_LEVEL` (default `info`).
+- **Alternative — file + logrotate:** if you redirect to a file, use
+  `copytruncate` (the bridge holds the FD open and won't reopen on rename), or
+  implement reopen-on-SIGHUP + `create` + `postrotate kill -HUP`.
+
+## I.9 Single-host loopback + Docker-deferred
+
+- **v1 assumes a single host over loopback:** bridges bind `127.0.0.1:900X`,
+  Synapse is at `127.0.0.1:8008`, `/metrics` and `/health` are loopback-only. No
+  bridge port is network-exposed (I.6 binding). Several items are "non-issues on
+  loopback" (e.g. `#304 root-on-loopback`) precisely because nothing is exposed.
+- **Multi-host (bridge ≠ Synapse host) is a NON-GOAL for v1.** If pursued later:
+  bind `0.0.0.0:900X` + a reachable **HTTPS** registration `url`, TLS in front
+  (Caddy/nginx), strong rotating `as_token`/`hs_token` as network-bearer
+  credentials, firewall the transaction port to the Synapse host, mandatory
+  NTP/chrony (AMSS TS-* +60s skew rejection), tuned MXC timeouts, and a
+  threat-model re-eval (the exposed port becomes a real surface).
+- **Docker is deferred.** [`../deploy/docker-compose.yml`](../deploy/docker-compose.yml)
+  keeps its skeleton for reference, but **no images/Dockerfiles ship in v1** and
+  **systemd is the supported deployment path**. Do not deploy via compose until
+  the images are produced and tested in a later milestone.
+
+## Synapse `homeserver.yaml` wiring (Part E)
+
+Each bridge is a Synapse **appservice** with its **own** `registration.yaml`.
+Generate all three, lock them down, and point Synapse at them.
+
+1. **Generate the registrations** (offline; mints random `as_token`/`hs_token`):
+   ```bash
+   # WeChat (Rust) — writes the file at the given path
+   crates/wechat-bridge/target/release/matrix-china-wechat \
+     --generate-registration deploy/synapse/registration-wechat.yaml
+   # WeCom / DingTalk (TS) — print YAML, redirect to the 0600 path
+   node packages/wecom/dist/main.js    --generate-registration > deploy/synapse/registration-wecom.yaml
+   node packages/dingtalk/dist/main.js --generate-registration > deploy/synapse/registration-dingtalk.yaml
+   chmod 0600 deploy/synapse/registration-*.yaml
+   ```
+2. **Reconcile the tokens.** Copy each registration's `as_token`/`hs_token` into
+   the matching `deploy/env/<bridge>.env` (`AS_TOKEN`/`HS_TOKEN`) so the bridge
+   and Synapse agree.
+3. **Point Synapse at all three** in `homeserver.yaml` (see
+   [`../deploy/synapse/homeserver.yaml.snippet`](../deploy/synapse/homeserver.yaml.snippet)):
+   ```yaml
+   app_service_config_files:
+     - /home/robot/matrix-china-im/deploy/synapse/registration-wechat.yaml
+     - /home/robot/matrix-china-im/deploy/synapse/registration-wecom.yaml
+     - /home/robot/matrix-china-im/deploy/synapse/registration-dingtalk.yaml
+   ```
+4. **Restart Synapse** (`sudo systemctl restart matrix-synapse`). Registration is
+   idempotent (PUT-by-id), so a Synapse restart never wedges a bridge; `/health`
+   reports `synapse:false` until connected.
+
+**Namespace table** (exclusive + pairwise-disjoint, as Synapse requires — each
+registration also reserves an exclusive **alias** namespace for its control room;
+see the M6 control-room section below):
+
+| Bridge | AS `id` | users namespace | `url` | Bot MXID (`localhost`) |
+|---|---|---|---|---|
+| WeChat | `matrix-china-wechat` | `@wechat_.*` | `http://127.0.0.1:9001` | `@matrix-china-wechat:localhost` |
+| WeCom | `matrix-china-wecom` | `@wecom_.*` | `http://127.0.0.1:9002` | `@matrix-china-wecom:localhost` |
+| DingTalk | `matrix-china-dingtalk` | `@dingtalk_.*` | `http://127.0.0.1:9003` | `@matrix-china-dingtalk:localhost` |
+
+> Replace `localhost` with your real `server_name`/`DOMAIN`. Registrations are
+> `0600` and **gitignored** — never commit them (`deploy/synapse/README.md`).
+
+## Personal-WeChat opt-in (EXPERIMENTAL)
+
+Personal WeChat has **no official API**; it uses an unofficial protocol whose live
+use risks a **Terms-of-Service violation** and a **permanent ACCOUNT BAN**. It is
+therefore **PERMANENTLY gated** behind `ALLOW_PERSONAL_WECHAT` (default **off**)
+and is never production-ready in v1. The gate is enforced in code
+(`crates/wechat-bridge/src/config.rs` `assert_live_allowed`, exercised in tests).
+
+**Operator procedure to opt in (lab only):**
+1. Use a **dedicated disposable** WeChat account — never a personal/primary one.
+2. Set `ALLOW_PERSONAL_WECHAT=true` in `deploy/env/wechat.env` (`0600`).
+3. Start the bridge and **read the startup warning banner** (verbatim):
+   ```
+   matrix-china-wechat: personal-WeChat Matrix bridge (EXPERIMENTAL).
+     personal WeChat uses an UNOFFICIAL protocol; live use risks a ToS violation and ACCOUNT BAN.
+     allow_personal_wechat = ON: a live backend MAY be attached (operator accepted the risk).
+   ```
+   With the gate **off** the banner instead reads:
+   `allow_personal_wechat = OFF (default): OFFLINE/synthetic only; NO live WeChat backend attached.`
+4. A live, Synapse-backed client additionally requires an explicit
+   `WECHAT_MATRIX_LIVE=1`; without it the boot stays fully offline.
+5. **Gated `/health` posture:** with `ALLOW_PERSONAL_WECHAT=false` (production
+   default) `/health` reports the honest **gated** posture — the receiver is up,
+   the personal-WeChat adapter is **not** connected, and
+   `matrix_china_connected{platform="wechat_personal"}` is seeded to `0`.
+6. Log in via the QR flow (`!wechat login` in the control room, or the
+   `qr-login.png` in the state dir) on the disposable account.
+
+Live smoke steps for the gated platform are in
+[`smoke/smoke-wechat.md`](smoke/smoke-wechat.md). Setting the flag back to `false`
+disables the platform entirely (Part N).
 
 ---
 

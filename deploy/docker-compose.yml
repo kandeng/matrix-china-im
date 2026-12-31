@@ -1,6 +1,11 @@
 # Optional containerized run (DESIGN.md Part C). Three bridge services + a shared
 # data volume. Single-host loopback assumption (I.9); Synapse is external.
-# Images/Dockerfiles are produced at M4; this compose file is the M0 skeleton.
+#
+# STATUS (M8): DOCKER IS DEFERRED. This compose file is a reference SKELETON only
+# - no images/Dockerfiles are built or published in v1, and the `:0.0.0` tags below
+# are placeholders that do NOT exist in any registry. systemd is the ONLY supported
+# deployment path in v1 (see docs/deployment-ops.md). Do not deploy via compose
+# until the images are produced and tested in a later milestone.
 services:
   wechat-bridge:
     image: matrix-china-im/wechat-bridge:0.0.0
