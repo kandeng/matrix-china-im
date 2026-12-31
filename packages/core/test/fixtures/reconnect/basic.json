@@ -1,0 +1,90 @@
+{
+  "family": "reconnect",
+  "rules": ["DEDUP-1", "H.4", "D.3.1"],
+  "note": "Reconnect-without-corruption golden vectors (M8). Each case replays an ordered event stream through the SAME pure simulation both cores run: for every event, DEDUP-1 (isInboundDuplicate within ttlMs) drops a replay, otherwise the event is relayed, its portal is upserted (idempotent, first-writer-wins), and the id is marked inbound. `relayed`/`dropped` are in stream order; `portalCount` proves no portal duplication across the reconnect; `outboxOrder` proves per-conversation FIFO drain order is preserved across the disconnect (sorted by conversationId, createdAt, id).",
+  "cases": [
+    {
+      "name": "clean-reconnect-replays-are-dropped",
+      "input": {
+        "platform": "wecom",
+        "ttlMs": 86400000,
+        "drainNowMs": 99999,
+        "drainLimit": 100,
+        "events": [
+          { "phase": "pre", "remoteMessageId": "m1", "conversationId": "c1", "nowMs": 1000 },
+          { "phase": "pre", "remoteMessageId": "m2", "conversationId": "c1", "nowMs": 2000 },
+          { "phase": "pre", "remoteMessageId": "m3", "conversationId": "c2", "nowMs": 3000 },
+          { "phase": "reconnect", "remoteMessageId": "m2", "conversationId": "c1", "nowMs": 4000 },
+          { "phase": "reconnect", "remoteMessageId": "m3", "conversationId": "c2", "nowMs": 4000 },
+          { "phase": "reconnect", "remoteMessageId": "m4", "conversationId": "c1", "nowMs": 5000 }
+        ],
+        "outbox": [
+          { "conversationId": "c1", "payload": "p1", "createdAt": 1000 },
+          { "conversationId": "c1", "payload": "p2", "createdAt": 2000 },
+          { "conversationId": "c1", "payload": "p3", "createdAt": 3000 }
+        ]
+      },
+      "expected": {
+        "relayed": ["m1", "m2", "m3", "m4"],
+        "dropped": ["m2", "m3"],
+        "portalCount": 2,
+        "outboxOrder": ["p1", "p2", "p3"]
+      }
+    },
+    {
+      "name": "full-backlog-replay-relays-exactly-once",
+      "input": {
+        "platform": "wechat_personal",
+        "ttlMs": 86400000,
+        "drainNowMs": 99999,
+        "drainLimit": 100,
+        "events": [
+          { "phase": "pre", "remoteMessageId": "a1", "conversationId": "c1", "nowMs": 100 },
+          { "phase": "pre", "remoteMessageId": "a2", "conversationId": "c1", "nowMs": 200 },
+          { "phase": "pre", "remoteMessageId": "a3", "conversationId": "c2", "nowMs": 300 },
+          { "phase": "reconnect", "remoteMessageId": "a1", "conversationId": "c1", "nowMs": 400 },
+          { "phase": "reconnect", "remoteMessageId": "a2", "conversationId": "c1", "nowMs": 400 },
+          { "phase": "reconnect", "remoteMessageId": "a3", "conversationId": "c2", "nowMs": 400 },
+          { "phase": "reconnect", "remoteMessageId": "a4", "conversationId": "c3", "nowMs": 500 },
+          { "phase": "reconnect", "remoteMessageId": "a5", "conversationId": "c1", "nowMs": 600 }
+        ],
+        "outbox": [
+          { "conversationId": "c1", "payload": "o1", "createdAt": 100 },
+          { "conversationId": "c1", "payload": "o2", "createdAt": 200 },
+          { "conversationId": "c2", "payload": "o3", "createdAt": 150 }
+        ]
+      },
+      "expected": {
+        "relayed": ["a1", "a2", "a3", "a4", "a5"],
+        "dropped": ["a1", "a2", "a3"],
+        "portalCount": 3,
+        "outboxOrder": ["o1", "o2", "o3"]
+      }
+    },
+    {
+      "name": "ttl-expiry-allows-reredelivery-after-cursor-gap",
+      "input": {
+        "platform": "dingtalk",
+        "ttlMs": 1000,
+        "drainNowMs": 99999,
+        "drainLimit": 100,
+        "events": [
+          { "phase": "pre", "remoteMessageId": "x1", "conversationId": "g1", "nowMs": 0 },
+          { "phase": "replay", "remoteMessageId": "x1", "conversationId": "g1", "nowMs": 500 },
+          { "phase": "replay", "remoteMessageId": "x1", "conversationId": "g1", "nowMs": 2000 },
+          { "phase": "replay", "remoteMessageId": "x2", "conversationId": "g1", "nowMs": 2100 }
+        ],
+        "outbox": [
+          { "conversationId": "g1", "payload": "q1", "createdAt": 0 },
+          { "conversationId": "g1", "payload": "q2", "createdAt": 2000 }
+        ]
+      },
+      "expected": {
+        "relayed": ["x1", "x1", "x2"],
+        "dropped": ["x1"],
+        "portalCount": 1,
+        "outboxOrder": ["q1", "q2"]
+      }
+    }
+  ]
+}

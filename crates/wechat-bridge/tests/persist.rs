@@ -543,3 +543,120 @@ fn journal_enforces_0600_file_and_0700_dir() {
     assert_eq!(dir_mode, 0o700, "custody dir must be 0700");
     assert_eq!(file_mode, 0o600, "custody.jsonl must be 0600");
 }
+
+// --- M8 reconnect-without-corruption (D.3.1 catch-up cursor + H.4 dedup + D7 journal) ---
+//
+// The runtime-level counterpart to the shared `reconnect` conformance family and
+// `packages/core/test/reconnect-integrity.test.ts`: a bridge restart mid-stream
+// must resume cleanly. The durable store carries the portal, the DEDUP-1 marks,
+// the D.3.1 catch-up cursor and the FIFO outbox across the reopen; the custody
+// journal keeps an already-effected outbound send replay-safe.
+#[test]
+fn reconnect_replay_is_idempotent_across_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let db_path = dir.path().join("bridge.sqlite3");
+    let db_str = db_path.to_str().unwrap().to_string();
+    let journal_root = dir.path().join("wechat");
+
+    // --- pre-disconnect -------------------------------------------------------
+    {
+        let s = SqliteMappingStore::open(&db_str).unwrap();
+        s.upsert_portal(&portal("!reconnect:dom")).unwrap();
+
+        let dedup = Deduper::new(&s);
+        for (id, now) in [("m1", 1_000_i64), ("m2", 2_000)] {
+            assert!(
+                !dedup
+                    .is_inbound_duplicate(Platform::WechatPersonal, id, now)
+                    .unwrap(),
+                "first delivery of {id} relays"
+            );
+            dedup
+                .mark_inbound(Platform::WechatPersonal, id, now)
+                .unwrap();
+        }
+
+        // D.3.1: the durable adapter cursor the reconnect resumes from.
+        s.put_session(&SessionRow {
+            platform: Platform::WechatPersonal,
+            account_id: "acct".to_string(),
+            state_json: r#"{"cursor":2000}"#.to_string(),
+            updated_at: 2_000,
+        })
+        .unwrap();
+
+        // Outbox FIFO enqueued before the disconnect.
+        for (payload, created) in [("p1", 10_i64), ("p2", 20), ("p3", 30)] {
+            s.outbox_enqueue(&OutboxEnqueue {
+                platform: Platform::WechatPersonal,
+                remote_conversation_id: "c1@chatroom".to_string(),
+                payload_json: payload.to_string(),
+                created_at: created,
+                next_attempt_at: 0,
+            })
+            .unwrap();
+        }
+
+        // D7: an outbound send that reached the platform is journaled Sent; a
+        //     queued-but-unsent one stays Queued (safe to re-drive on reconnect).
+        let j = CustodyJournal::open(journal_root.clone()).unwrap();
+        j.append(&entry(0, CustodyState::Sent, "k-sent")).unwrap();
+        j.append(&entry(1, CustodyState::Queued, "k-queued"))
+            .unwrap();
+    } // store + journal dropped → the process "restarted"
+
+    // --- reconnect after restart: reopen the SAME database + journal ----------
+    {
+        let s = SqliteMappingStore::open(&db_str).unwrap();
+        let dedup = Deduper::new(&s);
+
+        // The replayed backlog (m1, m2) is within TTL → DEDUP-1 drops it…
+        assert!(
+            dedup
+                .is_inbound_duplicate(Platform::WechatPersonal, "m1", 3_000)
+                .unwrap(),
+            "replayed m1 dropped"
+        );
+        assert!(
+            dedup
+                .is_inbound_duplicate(Platform::WechatPersonal, "m2", 3_000)
+                .unwrap(),
+            "replayed m2 dropped"
+        );
+        // …while a genuinely new message is relayed exactly once.
+        assert!(
+            !dedup
+                .is_inbound_duplicate(Platform::WechatPersonal, "m3", 3_000)
+                .unwrap(),
+            "new m3 relays"
+        );
+
+        // The portal was NOT duplicated by the replay.
+        assert_eq!(s.portal_count().unwrap(), 1, "no portal duplication");
+
+        // D.3.1: the catch-up cursor survived → resume, never re-fetch history.
+        assert_eq!(
+            s.get_session(Platform::WechatPersonal, "acct")
+                .unwrap()
+                .unwrap()
+                .state_json,
+            r#"{"cursor":2000}"#,
+            "catch-up cursor survives the restart"
+        );
+
+        // The durable outbox still drains in per-conversation FIFO order.
+        let due = s.outbox_due(1_000, 100).unwrap();
+        let payloads: Vec<&str> = due.iter().map(|r| r.payload_json.as_str()).collect();
+        assert_eq!(payloads, ["p1", "p2", "p3"], "outbox FIFO preserved");
+
+        // D7 replay-safety: the reconnect re-drive does NOT re-send what already
+        // reached the platform, but MAY retry the queued-unsent entry.
+        let j = CustodyJournal::open(journal_root).unwrap();
+        assert!(j.is_already_sent("k-sent").unwrap(), "Sent is replay-safe");
+        assert!(
+            !j.is_already_sent("k-queued").unwrap(),
+            "Queued may be re-driven"
+        );
+        assert_eq!(j.next_seq().unwrap(), 2, "journal seq resumes after reopen");
+    }
+}

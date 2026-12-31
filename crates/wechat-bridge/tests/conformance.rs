@@ -30,6 +30,8 @@ use matrix_china_wechat::core::timestamps::{
     is_future_skew, resolve_inbound_timestamp, within_catchup_window, DEFAULT_TIMESTAMP_CONFIG,
 };
 use matrix_china_wechat::core::types::{GroupMode, Platform};
+use matrix_china_wechat::persist::dedup::{DedupConfig, Deduper};
+use matrix_china_wechat::persist::{MappingStore, OutboxEnqueue, PortalRow, SqliteMappingStore};
 
 fn fixtures_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/core/test/fixtures")
@@ -524,6 +526,104 @@ fn amss_portal_state_conformance() {
                 hint.authoritative,
                 exp["authoritative"].as_bool().unwrap(),
                 "portal-state/{}/authoritative",
+                name(c)
+            );
+        }
+    }
+}
+
+// -- M8 reconnect-without-corruption family (DEDUP-1 / H.4 / D.3.1) -------------
+//
+// The SAME golden vectors the TS core asserts in `conformance.test.ts`: an ordered
+// event stream driven through DEDUP-1 (inbound replay within TTL is dropped) +
+// idempotent portal upsert + inbound mark, then a per-conversation FIFO outbox
+// drain. Here it runs over the durable `SqliteMappingStore` (the TS side uses the
+// in-memory reference store); both implement the identical `MappingStore` contract,
+// so `relayed`/`dropped`/`portalCount`/`outboxOrder` match byte-for-byte.
+#[test]
+fn amss_reconnect_conformance() {
+    for file in load_family("reconnect") {
+        for c in cases(&file) {
+            let inp = &c["input"];
+            let platform: Platform = serde_json::from_value(inp["platform"].clone()).unwrap();
+            let ttl_ms = inp["ttlMs"].as_i64().unwrap();
+            let drain_now_ms = inp["drainNowMs"].as_i64().unwrap();
+            let drain_limit = inp["drainLimit"].as_u64().unwrap() as usize;
+
+            let store = SqliteMappingStore::in_memory().expect("open in-memory store");
+            let dedup = Deduper::with_config(&store, DedupConfig { ttl_ms });
+
+            let mut relayed: Vec<String> = Vec::new();
+            let mut dropped: Vec<String> = Vec::new();
+            for ev in inp["events"].as_array().expect("events") {
+                let id = ev["remoteMessageId"].as_str().unwrap();
+                let conv = ev["conversationId"].as_str().unwrap();
+                let now_ms = ev["nowMs"].as_i64().unwrap();
+                if dedup.is_inbound_duplicate(platform, id, now_ms).unwrap() {
+                    dropped.push(id.to_string()); // DEDUP-1: replay swallowed
+                    continue;
+                }
+                relayed.push(id.to_string());
+                store
+                    .upsert_portal(&PortalRow {
+                        platform,
+                        remote_conversation_id: conv.to_string(),
+                        matrix_room_id: format!("!{conv}:localhost"),
+                        created_at: now_ms,
+                    })
+                    .unwrap();
+                dedup.mark_inbound(platform, id, now_ms).unwrap();
+            }
+            for o in inp["outbox"].as_array().expect("outbox") {
+                let created_at = o["createdAt"].as_i64().unwrap();
+                store
+                    .outbox_enqueue(&OutboxEnqueue {
+                        platform,
+                        remote_conversation_id: o["conversationId"].as_str().unwrap().to_string(),
+                        payload_json: o["payload"].as_str().unwrap().to_string(),
+                        created_at,
+                        next_attempt_at: created_at,
+                    })
+                    .unwrap();
+            }
+            let outbox_order: Vec<String> = store
+                .outbox_due(drain_now_ms, drain_limit)
+                .unwrap()
+                .into_iter()
+                .map(|r| r.payload_json)
+                .collect();
+            let portal_count = store.portal_count().unwrap();
+
+            let exp = &c["expected"];
+            let str_vec = |v: &Value| -> Vec<String> {
+                v.as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|x| x.as_str().unwrap().to_string())
+                    .collect()
+            };
+            assert_eq!(
+                relayed,
+                str_vec(&exp["relayed"]),
+                "reconnect/{}/relayed",
+                name(c)
+            );
+            assert_eq!(
+                dropped,
+                str_vec(&exp["dropped"]),
+                "reconnect/{}/dropped",
+                name(c)
+            );
+            assert_eq!(
+                portal_count,
+                exp["portalCount"].as_u64().unwrap() as usize,
+                "reconnect/{}/portalCount",
+                name(c)
+            );
+            assert_eq!(
+                outbox_order,
+                str_vec(&exp["outboxOrder"]),
+                "reconnect/{}/outboxOrder",
                 name(c)
             );
         }

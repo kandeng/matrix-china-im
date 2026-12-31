@@ -10,8 +10,75 @@ import {
 } from "../src/timestamps.js";
 import { deriveIsGroup } from "../src/ids.js";
 import { decideRelay, interpretPortalState } from "../src/consumer-semantics.js";
+import { Deduper } from "../src/dedup.js";
+import { MemoryMappingStore } from "../src/memory-store.js";
+import type { Platform } from "../src/types.js";
 
 const FIX = "test/fixtures";
+
+// M8 reconnect-without-corruption (DEDUP-1/H.4/D.3.1): the shared golden vectors
+// drive the SAME pure simulation both cores run — an ordered event stream through
+// DEDUP-1 + idempotent portal upsert + inbound mark, then a FIFO outbox drain. The
+// Rust wechat-bridge suite asserts the identical JSON over SqliteMappingStore.
+interface ReconnectEvent {
+  phase: string;
+  remoteMessageId: string;
+  conversationId: string;
+  nowMs: number;
+}
+interface ReconnectOutbox {
+  conversationId: string;
+  payload: string;
+  createdAt: number;
+}
+interface ReconnectInput {
+  platform: Platform;
+  ttlMs: number;
+  drainNowMs: number;
+  drainLimit: number;
+  events: ReconnectEvent[];
+  outbox: ReconnectOutbox[];
+}
+interface ReconnectExpected {
+  relayed: string[];
+  dropped: string[];
+  portalCount: number;
+  outboxOrder: string[];
+}
+
+function simulateReconnect(input: ReconnectInput): ReconnectExpected {
+  const store = new MemoryMappingStore();
+  const dedup = new Deduper(store, { ttlMs: input.ttlMs });
+  const relayed: string[] = [];
+  const dropped: string[] = [];
+  for (const ev of input.events) {
+    if (dedup.isInboundDuplicate(input.platform, ev.remoteMessageId, ev.nowMs)) {
+      dropped.push(ev.remoteMessageId); // DEDUP-1: replay swallowed
+      continue;
+    }
+    relayed.push(ev.remoteMessageId);
+    store.upsertPortal({
+      platform: input.platform,
+      remoteConversationId: ev.conversationId,
+      matrixRoomId: `!${ev.conversationId}:localhost`,
+      createdAt: ev.nowMs,
+    });
+    dedup.markInbound(input.platform, ev.remoteMessageId, ev.nowMs);
+  }
+  for (const o of input.outbox) {
+    store.outboxEnqueue({
+      platform: input.platform,
+      remoteConversationId: o.conversationId,
+      payloadJson: o.payload,
+      createdAt: o.createdAt,
+      nextAttemptAt: o.createdAt,
+    });
+  }
+  const outboxOrder = store
+    .outboxDue(input.drainNowMs, input.drainLimit)
+    .map((r) => r.payloadJson);
+  return { relayed, dropped, portalCount: store.portalCount(), outboxOrder };
+}
 
 function loadFamily(dir: string): any[] {
   const p = join(FIX, dir);
@@ -84,5 +151,15 @@ describe("AMSS PORTAL-STATE-* hint conformance", () => {
     for (const c of file.cases)
       it(`${c.name} [${file.rules.join(",")}]`, () => {
         expect(interpretPortalState(c.input)).toEqual(c.expected);
+      });
+});
+
+// M8: reconnect-without-corruption — exactly-once relay, no portal duplication,
+// and per-conversation outbox FIFO order preserved across the disconnect.
+describe("AMSS RECONNECT-* conformance", () => {
+  for (const file of loadFamily("reconnect"))
+    for (const c of file.cases)
+      it(`${c.name} [${file.rules.join(",")}]`, () => {
+        expect(simulateReconnect(c.input as ReconnectInput)).toEqual(c.expected);
       });
 });
