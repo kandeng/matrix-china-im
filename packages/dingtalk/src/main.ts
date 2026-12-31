@@ -16,6 +16,7 @@
  * only {@link main} touches the process/network.
  */
 import {
+  acquirePidFile,
   asBotMxid,
   controlRoomAliasLocalpart,
   createAppserviceIntentFactory,
@@ -199,6 +200,13 @@ async function serve(opts: BootArgs): Promise<void> {
     throw new Error("serve requires --registration <path>");
   }
   const logger = dingtalkLogger;
+  // I.5 PID file: identity anchor for stop.sh (never kill on a port alone).
+  const pidHandle = acquirePidFile(
+    process.env,
+    "dingtalk-bridge",
+    process.pid,
+    (m) => logger.info(m),
+  );
   const reg = loadRegistration(opts.registrationPath);
   const config = loadDingtalkConfigFromEnv();
   const operator = loadOperatorConfigFromEnv();
@@ -259,6 +267,7 @@ async function serve(opts: BootArgs): Promise<void> {
     clearInterval(timer);
     void runtime.stop().then(() => {
       store.close();
+      pidHandle?.release();
       process.exit(0);
     });
   };

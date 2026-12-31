@@ -33,6 +33,7 @@ use matrix_china_wechat::config::{BridgeConfig, DEFAULT_BIND_ADDR, EX_CONFIG};
 use matrix_china_wechat::core::health::{compute_health, AdapterHealthInput, HealthInput};
 use matrix_china_wechat::core::metrics::BridgeMetrics;
 use matrix_china_wechat::core::operator_config::load_operator_config_from_env;
+use matrix_china_wechat::core::pid_file::acquire_pid_file;
 use matrix_china_wechat::core::registration::{
     generate_registration, platform_label, serialize_registration, GenerateRegistrationOptions,
 };
@@ -200,12 +201,24 @@ async fn main() -> ExitCode {
         }
     );
 
+    // I.5 PID file: acquired only AFTER the listener bind succeeds, so a bridge
+    // that never came up never claims the identity anchor. Degrade-safe (an unset
+    // XDG_RUNTIME_DIR or a live foreign holder just logs; boot continues).
+    let pid_handle = acquire_pid_file(
+        "wechat-bridge",
+        std::process::id(),
+        Some(&|m: &str| eprintln!("{m}")),
+    );
+
     if let Err(err) = axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())
         .await
     {
         eprintln!("server error: {err}");
         return ExitCode::from(1);
+    }
+    if let Some(handle) = pid_handle {
+        handle.release();
     }
     eprintln!("shutting down.");
     ExitCode::SUCCESS

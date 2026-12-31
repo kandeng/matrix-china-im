@@ -3,15 +3,23 @@ Description=matrix-china-wechat bridge (personal-WeChat, EXPERIMENTAL)
 Documentation=https://github.com/kandeng/matrix-china-im
 After=network-online.target
 Wants=network-online.target
+# I.2: bound crash-loop retries within a window (pairs with RestartPreventExitStatus=78).
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
 Type=simple
 EnvironmentFile=%h/matrix-china-im/deploy/env/wechat.env
+# I.4: FFmpeg is required by the media-transcode path; fail loudly if missing.
+ExecStartPre=%h/matrix-china-im/deploy/scripts/check-deps.sh
 ExecStartPre=%h/matrix-china-im/deploy/scripts/wait-for-synapse.sh
-ExecStart=%h/matrix-china-im/crates/wechat-bridge/target/release/matrix-china-wechat --config %h/matrix-china-im/deploy/env/wechat.env
+# I.2: pre-create $XDG_RUNTIME_DIR/matrix-china (0700) for the I.5 PID file.
+RuntimeDirectory=matrix-china
+RuntimeDirectoryMode=0700
+# The Rust binary reads config from the environment (WECHAT_*); it takes NO --config flag.
+ExecStart=%h/matrix-china-im/crates/wechat-bridge/target/release/matrix-china-wechat
 Restart=on-failure
 RestartSec=3
-StartLimitBurst=5
 # EX_CONFIG (78): fail-closed on bad config, do NOT crash-loop (DESIGN.md I.10)
 RestartPreventExitStatus=78
 StandardOutput=journal

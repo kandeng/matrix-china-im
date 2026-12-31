@@ -36,6 +36,7 @@ export * from "./consumer-semantics.js";
 export * from "./control-room.js";
 export * from "./card.js";
 export * from "./media-failure.js";
+export * from "./pid-file.js";
 export * from "./matrix/index.js";
 
 export const CORE_PACKAGE = "@matrix-china-im/core";

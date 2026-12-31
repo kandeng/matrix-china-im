@@ -3,15 +3,24 @@ Description=matrix-china-dingtalk bridge (DingTalk, official Stream API)
 Documentation=https://github.com/kandeng/matrix-china-im
 After=network-online.target
 Wants=network-online.target
+# I.2: bound crash-loop retries within a window (pairs with RestartPreventExitStatus=78).
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
 Type=simple
 EnvironmentFile=%h/matrix-china-im/deploy/env/dingtalk.env
+# I.4: FFmpeg is required by the media-transcode path; fail loudly if missing.
+ExecStartPre=%h/matrix-china-im/deploy/scripts/check-deps.sh
 ExecStartPre=%h/matrix-china-im/deploy/scripts/wait-for-synapse.sh
-ExecStart=/usr/bin/node %h/matrix-china-im/packages/dingtalk/dist/index.js
+# I.2: pre-create $XDG_RUNTIME_DIR/matrix-china (0700) for the I.5 PID file.
+RuntimeDirectory=matrix-china
+RuntimeDirectoryMode=0700
+# Entry is dist/main.js (the run-directly boot); dist/index.js only exports ADAPTER.
+# REGISTRATION_PATH is expanded by systemd from the EnvironmentFile above.
+ExecStart=/usr/bin/node %h/matrix-china-im/packages/dingtalk/dist/main.js --registration ${REGISTRATION_PATH}
 Restart=on-failure
 RestartSec=3
-StartLimitBurst=5
 RestartPreventExitStatus=78
 StandardOutput=journal
 StandardError=journal

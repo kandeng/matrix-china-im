@@ -17,6 +17,7 @@ pub mod membership;
 pub mod metrics;
 pub mod operator_config;
 pub mod pacing;
+pub mod pid_file;
 pub mod provisioning;
 pub mod registration;
 pub mod relates;
