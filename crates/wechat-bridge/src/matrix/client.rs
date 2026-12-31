@@ -9,7 +9,7 @@
 //! as a ghost, MXC `upload_media`/`download_media`, `invite`, G.4 display-name
 //! resolution, and G.1-4a membership reconciliation.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Mutex;
 
 use async_trait::async_trait;
@@ -47,6 +47,42 @@ pub enum Membership {
 pub struct MemberState {
     pub user_id: String,
     pub membership: Membership,
+}
+
+/// A room's `m.room.power_levels` projection (I.11 authz layer 1). Only the fields
+/// the control-room PL gate needs: the per-user overrides and the default.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RoomPowerLevels {
+    /// `users_default` (0 when unset).
+    pub users_default: i64,
+    /// Per-user PL overrides (`users`).
+    pub users: BTreeMap<String, i64>,
+}
+
+/// A user's effective power level (their override, else the room default).
+pub fn power_level_for(pl: &RoomPowerLevels, user_id: &str) -> i64 {
+    pl.users.get(user_id).copied().unwrap_or(pl.users_default)
+}
+
+/// Parse an `m.room.power_levels` state-event content into [`RoomPowerLevels`].
+/// Non-integer / absent fields fall back to the defaults (mirrors `parsePowerLevels`).
+pub fn parse_power_levels(content: &Value) -> RoomPowerLevels {
+    let users_default = content
+        .get("users_default")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    let mut users = BTreeMap::new();
+    if let Some(obj) = content.get("users").and_then(Value::as_object) {
+        for (user_id, level) in obj {
+            if let Some(n) = level.as_i64() {
+                users.insert(user_id.clone(), n);
+            }
+        }
+    }
+    RoomPowerLevels {
+        users_default,
+        users,
+    }
 }
 
 /// The Matrix homeserver client seam (E.1). Implementations: the real
@@ -100,6 +136,9 @@ pub trait MatrixClient: Send + Sync {
     /// G.1 step 4a: the room's current member list for reconcile/re-invite.
     async fn get_members(&self, room_id: &str) -> MatrixResult<Vec<MemberState>>;
 
+    /// I.11 authz layer 1: the room's `m.room.power_levels` projection.
+    async fn get_power_levels(&self, room_id: &str) -> MatrixResult<RoomPowerLevels>;
+
     /// F.1 inbound step 4: upload bytes → `mxc://` URI (as `sender`).
     async fn upload_media(
         &self,
@@ -125,6 +164,7 @@ pub enum Call {
     GetDisplayName(String),
     GetRoomMemberDisplayName(String, String),
     GetMembers(String),
+    GetPowerLevels(String),
     UploadMedia(String, String, usize),
     DownloadMedia(String),
 }
@@ -138,6 +178,7 @@ struct FakeInner {
     profile_names: HashMap<String, String>,
     member_names: HashMap<(String, String), String>,
     members: HashMap<String, Vec<MemberState>>,
+    power_levels: HashMap<String, RoomPowerLevels>,
     media: HashMap<String, Vec<u8>>,
 }
 
@@ -191,6 +232,16 @@ impl FakeMatrixClient {
             .unwrap()
             .members
             .insert(room_id.to_string(), members);
+        self
+    }
+
+    /// Seed a room's power levels (I.11 authz layer-1 response).
+    pub fn with_power_levels(self, room_id: &str, pl: RoomPowerLevels) -> Self {
+        self.inner
+            .lock()
+            .unwrap()
+            .power_levels
+            .insert(room_id.to_string(), pl);
         self
     }
 
@@ -323,6 +374,18 @@ impl MatrixClient for FakeMatrixClient {
             .unwrap_or_default())
     }
 
+    async fn get_power_levels(&self, room_id: &str) -> MatrixResult<RoomPowerLevels> {
+        self.push(Call::GetPowerLevels(room_id.to_string()));
+        Ok(self
+            .inner
+            .lock()
+            .unwrap()
+            .power_levels
+            .get(room_id)
+            .cloned()
+            .unwrap_or_default())
+    }
+
     async fn upload_media(
         &self,
         sender: &str,
@@ -421,6 +484,43 @@ mod tests {
             .await
             .unwrap_err();
         assert!(matches!(err, MatrixError::NotFound(_)));
+    }
+
+    #[test]
+    fn parse_power_levels_reads_default_and_users() {
+        let pl = parse_power_levels(&json!({
+            "users_default": 0,
+            "users": { "@bot:localhost": 100, "@op:localhost": 50, "@bad:localhost": "nope" }
+        }));
+        assert_eq!(pl.users_default, 0);
+        assert_eq!(pl.users.get("@bot:localhost"), Some(&100));
+        assert_eq!(pl.users.get("@op:localhost"), Some(&50));
+        // Non-integer levels are ignored (mirrors `typeof level === "number"`).
+        assert!(!pl.users.contains_key("@bad:localhost"));
+    }
+
+    #[test]
+    fn power_level_for_falls_back_to_default() {
+        let pl = parse_power_levels(&json!({ "users_default": 7, "users": { "@op:x": 50 } }));
+        assert_eq!(power_level_for(&pl, "@op:x"), 50);
+        assert_eq!(power_level_for(&pl, "@nobody:x"), 7);
+    }
+
+    #[tokio::test]
+    async fn fake_returns_seeded_power_levels_and_records_call() {
+        let fake = FakeMatrixClient::new().with_power_levels(
+            "!control:localhost",
+            parse_power_levels(&json!({ "users": { "@op:localhost": 100 } })),
+        );
+        let pl = fake.get_power_levels("!control:localhost").await.unwrap();
+        assert_eq!(power_level_for(&pl, "@op:localhost"), 100);
+        // Unknown room → default (all zeros).
+        let empty = fake.get_power_levels("!other:localhost").await.unwrap();
+        assert_eq!(empty, RoomPowerLevels::default());
+        assert!(fake
+            .calls()
+            .iter()
+            .any(|c| matches!(c, Call::GetPowerLevels(r) if r == "!control:localhost")));
     }
 
     /// Local helper so the test does not depend on Batch-E adapter glue.

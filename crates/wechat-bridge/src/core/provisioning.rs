@@ -102,6 +102,12 @@ pub struct CreateRoomRequest {
     pub power_level_content_override: PowerLevels,
     pub initial_state: Vec<InitialStateEvent>,
     pub invite: Vec<String>,
+    /// Optional canonical alias localpart (M6/I.11 control room). When present the
+    /// homeserver registers `#<room_alias_name>:<domain>` for the new room; the
+    /// bridge reserves this alias namespace so Synapse pushes control-room events
+    /// to the appservice. Portals omit it (E.2 — no canonical alias).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub room_alias_name: Option<String>,
 }
 
 /// The remote conversation a portal mirrors.
@@ -214,6 +220,90 @@ pub fn build_portal_creation_request(
             .iter()
             .map(|(mxid, _)| mxid.clone())
             .collect(),
+        room_alias_name: None,
+    }
+}
+
+// -- M6/I.11 control-room provisioning -------------------------------------
+
+/// Parameters for creating a bridge-owned control room (I.11).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ControlRoomParams {
+    /// Canonical alias localpart (`matrix-china-<label>-control`).
+    pub alias_localpart: String,
+    /// Operator MXIDs to invite (and grant the write power level).
+    pub admins: Vec<String>,
+    /// PL minimum for read/write commands (`control_room_min_pl_write`, default 50).
+    pub min_pl_write: i64,
+}
+
+/// Best-effort platform label recovery from a control-room alias localpart.
+fn platform_from_alias(alias_localpart: &str) -> Option<Platform> {
+    for p in [
+        Platform::WechatPersonal,
+        Platform::Wecom,
+        Platform::Dingtalk,
+    ] {
+        if alias_localpart == format!("matrix-china-{}-control", display_label(p).to_lowercase()) {
+            return Some(p);
+        }
+    }
+    None
+}
+
+/// I.11: build the create-room request for a bridge-owned control room. Invite-only
+/// and private; the AS bot is the creator at PL 100; every configured admin is
+/// invited and raised to at least `min_pl_write` so their commands clear the PL
+/// gate. The canonical alias is registered so Synapse pushes control-room events to
+/// the appservice (a `users`-only namespace would NOT deliver an operator's
+/// `!status`).
+pub fn build_control_room_creation_request(
+    params: &ControlRoomParams,
+    cfg: &PortalConfig,
+) -> CreateRoomRequest {
+    let mut users: BTreeMap<String, i64> = BTreeMap::new();
+    users.insert(cfg.as_bot_mxid.clone(), 100);
+    for admin in &params.admins {
+        let current = users.get(admin).copied().unwrap_or(0);
+        users.insert(admin.clone(), current.max(params.min_pl_write));
+    }
+    let label = platform_from_alias(&params.alias_localpart)
+        .map(display_label)
+        .unwrap_or("Bridge");
+    CreateRoomRequest {
+        preset: "private_chat".to_string(),
+        visibility: "private".to_string(),
+        name: format!("{label} Control Room"),
+        topic: "matrix-china bridge operator control room".to_string(),
+        power_level_content_override: PowerLevels {
+            ban: 50,
+            kick: 50,
+            invite: 50,
+            redact: 50,
+            events_default: 0,
+            state_default: 50,
+            users_default: 0,
+            users,
+        },
+        initial_state: vec![
+            InitialStateEvent {
+                event_type: "m.room.history_visibility".to_string(),
+                state_key: String::new(),
+                content: serde_json::json!({ "history_visibility": cfg.history_visibility }),
+            },
+            InitialStateEvent {
+                event_type: "m.room.join_rules".to_string(),
+                state_key: String::new(),
+                content: serde_json::json!({ "join_rule": "invite" }),
+            },
+            InitialStateEvent {
+                event_type: "m.room.guest_access".to_string(),
+                state_key: String::new(),
+                content: serde_json::json!({ "guest_access": "forbidden" }),
+            },
+        ],
+        invite: params.admins.clone(),
+        room_alias_name: Some(params.alias_localpart.clone()),
     }
 }
 
@@ -483,6 +573,93 @@ mod tests {
             .initial_state
             .iter()
             .any(|e| e.event_type == "im.matrix_china.portal"));
+    }
+
+    #[test]
+    fn portal_creation_request_omits_alias() {
+        let req = build_portal_creation_request(&params(), &cfg());
+        assert!(req.room_alias_name.is_none());
+    }
+
+    #[test]
+    fn control_room_request_is_private_invite_only_with_alias() {
+        let c = cfg();
+        let req = build_control_room_creation_request(
+            &ControlRoomParams {
+                alias_localpart: "matrix-china-wecom-control".to_string(),
+                admins: vec!["@alice:example.com".to_string()],
+                min_pl_write: 50,
+            },
+            &c,
+        );
+        assert_eq!(req.preset, "private_chat");
+        assert_eq!(req.visibility, "private");
+        assert_eq!(req.name, "WeCom Control Room");
+        assert_eq!(
+            req.room_alias_name.as_deref(),
+            Some("matrix-china-wecom-control")
+        );
+        assert_eq!(req.invite, vec!["@alice:example.com".to_string()]);
+        assert_eq!(
+            req.power_level_content_override.users["@matrix-china-dingtalk:example.com"],
+            100
+        );
+        assert_eq!(
+            req.power_level_content_override.users["@alice:example.com"],
+            50
+        );
+        let types: Vec<&str> = req
+            .initial_state
+            .iter()
+            .map(|e| e.event_type.as_str())
+            .collect();
+        assert!(!types.contains(&"im.matrix_china.portal"));
+        let jr = req
+            .initial_state
+            .iter()
+            .find(|e| e.event_type == "m.room.join_rules")
+            .unwrap();
+        assert_eq!(jr.content["join_rule"], "invite");
+    }
+
+    #[test]
+    fn control_room_recovers_platform_label_and_falls_back_to_bridge() {
+        let c = cfg();
+        let dt = build_control_room_creation_request(
+            &ControlRoomParams {
+                alias_localpart: "matrix-china-dingtalk-control".to_string(),
+                admins: vec![],
+                min_pl_write: 50,
+            },
+            &c,
+        );
+        assert_eq!(dt.name, "DingTalk Control Room");
+        let unknown = build_control_room_creation_request(
+            &ControlRoomParams {
+                alias_localpart: "matrix-china-mystery-control".to_string(),
+                admins: vec![],
+                min_pl_write: 50,
+            },
+            &c,
+        );
+        assert_eq!(unknown.name, "Bridge Control Room");
+    }
+
+    #[test]
+    fn control_room_raises_admin_to_configured_min_pl() {
+        let c = cfg();
+        let req = build_control_room_creation_request(
+            &ControlRoomParams {
+                alias_localpart: "matrix-china-wecom-control".to_string(),
+                admins: vec!["@alice:example.com".to_string()],
+                min_pl_write: 75,
+            },
+            &c,
+        );
+        assert_eq!(
+            req.power_level_content_override.users["@alice:example.com"],
+            75
+        );
     }
 
     #[test]

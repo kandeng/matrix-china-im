@@ -30,7 +30,10 @@ use serde_json::{json, Value};
 
 use crate::core::provisioning::{CreateRoomRequest, GhostRegister};
 
-use super::client::{MatrixClient, MatrixError, MatrixResult, MemberState, Membership};
+use super::client::{
+    parse_power_levels, MatrixClient, MatrixError, MatrixResult, MemberState, Membership,
+    RoomPowerLevels,
+};
 use super::media::parse_mxc;
 
 /// Default retry budget for transient homeserver failures.
@@ -403,6 +406,28 @@ impl MatrixClient for LiveMatrixClient {
             .send_json(|| self.raw().get(url.clone()).bearer_auth(&self.as_token))
             .await?;
         Ok(parse_members(&v))
+    }
+
+    async fn get_power_levels(&self, room_id: &str) -> MatrixResult<RoomPowerLevels> {
+        // Empty state key → `.../state/m.room.power_levels` (no trailing segment).
+        let url = self.url(&[
+            "_matrix",
+            "client",
+            "v3",
+            "rooms",
+            room_id,
+            "state",
+            "m.room.power_levels",
+        ])?;
+        match self
+            .send_json(|| self.raw().get(url.clone()).bearer_auth(&self.as_token))
+            .await
+        {
+            Ok(v) => Ok(parse_power_levels(&v)),
+            // No power-level state yet → every user is at the default (0).
+            Err(MatrixError::NotFound(_)) => Ok(RoomPowerLevels::default()),
+            Err(e) => Err(e),
+        }
     }
 
     async fn upload_media(

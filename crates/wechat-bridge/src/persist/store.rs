@@ -184,6 +184,9 @@ pub trait MappingStore {
     fn outbox_due(&self, now_ms: i64, limit: usize) -> StoreResult<Vec<OutboxRow>>;
     fn outbox_update(&self, id: i64, attempts: i64, next_attempt_at: i64) -> StoreResult<()>;
     fn outbox_remove(&self, id: i64) -> StoreResult<()>;
+    /// M6/I.11 `!retry-failed`: reset `attempts=0` and re-due every row that has
+    /// already failed at least once; returns how many rows were re-queued.
+    fn outbox_requeue_failed(&self, now_ms: i64) -> StoreResult<usize>;
 
     fn put_session(&self, row: &SessionRow) -> StoreResult<()>;
     fn get_session(&self, platform: Platform, account_id: &str) -> StoreResult<Option<SessionRow>>;

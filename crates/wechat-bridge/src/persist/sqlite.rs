@@ -412,6 +412,14 @@ impl MappingStore for SqliteMappingStore {
         Ok(())
     }
 
+    fn outbox_requeue_failed(&self, now_ms: i64) -> StoreResult<usize> {
+        let changed = self.conn.execute(
+            "UPDATE outbox SET attempts=0, next_attempt_at=? WHERE attempts > 0",
+            params![now_ms],
+        )?;
+        Ok(changed)
+    }
+
     fn put_session(&self, row: &SessionRow) -> StoreResult<()> {
         self.conn.execute(
             "INSERT INTO adapter_session(platform, account_id, state_json, updated_at) VALUES (?,?,?,?)

@@ -36,6 +36,26 @@ pub fn ghost_namespace_regex(platform: Platform) -> String {
     format!("@{}_.*", platform_prefix(platform))
 }
 
+/// M6/I.11: the control room is a dedicated, invite-only room owned by the AS bot.
+/// Its alias localpart is deterministic per platform so the bridge can (re)create
+/// and find the same room across restarts.
+pub fn control_room_alias_localpart(platform: Platform) -> String {
+    format!("matrix-china-{}-control", platform_label(platform))
+}
+
+/// The canonical control-room alias: `#matrix-china-<label>-control:<homeserver>`.
+pub fn control_room_alias(platform: Platform, homeserver: &str) -> String {
+    format!("#{}:{homeserver}", control_room_alias_localpart(platform))
+}
+
+/// M6/I.11: the reserved, exclusive control-room ALIAS namespace regex. Reserving
+/// it is what makes Synapse push events in the AS-bot-owned control room to the
+/// bridge — a `users`-only namespace would NOT deliver an operator's `!status`.
+/// The `-control` suffix keeps the three alias namespaces pairwise disjoint.
+pub fn control_room_alias_namespace_regex(platform: Platform) -> String {
+    format!("#{}.*", control_room_alias_localpart(platform))
+}
+
 /// An exclusive/disjoint namespace declaration (`registration.yaml`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RegistrationNamespace {
@@ -105,11 +125,18 @@ pub fn generate_registration(opts: &GenerateRegistrationOptions) -> AppserviceRe
         sender_localpart: sender_localpart(opts.platform),
         rate_limited: opts.rate_limited.unwrap_or(false),
         namespaces: RegistrationNamespaces {
+            // Portals carry no canonical alias (E.2). The control room DOES
+            // (M6/I.11): reserving its alias namespace is what makes Synapse
+            // deliver operator `!`-commands to the bridge. Rooms namespace stays
+            // empty (room ids are discovered via the alias, not reserved).
             users: vec![RegistrationNamespace {
                 exclusive: true,
                 regex: ghost_namespace_regex(opts.platform),
             }],
-            aliases: vec![],
+            aliases: vec![RegistrationNamespace {
+                exclusive: true,
+                regex: control_room_alias_namespace_regex(opts.platform),
+            }],
             rooms: vec![],
         },
     }
@@ -119,6 +146,19 @@ pub fn generate_registration(opts: &GenerateRegistrationOptions) -> AppserviceRe
 fn yaml_string(s: &str) -> String {
     let escaped = s.replace('\\', "\\\\").replace('"', "\\\"");
     format!("\"{escaped}\"")
+}
+
+/// Append a `namespaces.<key>` block: `[]` when empty, else the item list.
+fn push_namespace_block(lines: &mut Vec<String>, key: &str, list: &[RegistrationNamespace]) {
+    if list.is_empty() {
+        lines.push(format!("  {key}: []"));
+        return;
+    }
+    lines.push(format!("  {key}:"));
+    for ns in list {
+        lines.push(format!("    - exclusive: {}", ns.exclusive));
+        lines.push(format!("      regex: {}", yaml_string(&ns.regex)));
+    }
 }
 
 /// Serialize to `registration.yaml` (minimal, dependency-free YAML).
@@ -131,13 +171,9 @@ pub fn serialize_registration(reg: &AppserviceRegistration) -> String {
     lines.push(format!("sender_localpart: {}", reg.sender_localpart));
     lines.push(format!("rate_limited: {}", reg.rate_limited));
     lines.push("namespaces:".to_string());
-    lines.push("  users:".to_string());
-    for ns in &reg.namespaces.users {
-        lines.push(format!("    - exclusive: {}", ns.exclusive));
-        lines.push(format!("      regex: {}", yaml_string(&ns.regex)));
-    }
-    lines.push("  aliases: []".to_string());
-    lines.push("  rooms: []".to_string());
+    push_namespace_block(&mut lines, "users", &reg.namespaces.users);
+    push_namespace_block(&mut lines, "aliases", &reg.namespaces.aliases);
+    push_namespace_block(&mut lines, "rooms", &reg.namespaces.rooms);
     lines.join("\n") + "\n"
 }
 
@@ -156,6 +192,29 @@ pub fn namespaces_are_disjoint(platforms: &[Platform]) -> bool {
             }
             let needle = format!("@{}_", platform_prefix(*b));
             let sample = format!("@{}_sampleid:example.com", platform_prefix(*a));
+            if sample.contains(&needle) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// M6/I.11: the three control-room ALIAS namespaces MUST also be pairwise disjoint
+/// and exclusive, so Synapse reserves each bridge's control alias without overlap.
+/// Returns `true` when no platform's alias regex matches another's control alias.
+///
+/// Each regex is `#matrix-china-<label>-control.*`, so an unanchored regex search
+/// (JS `RegExp.test`) is exactly a "contains `#matrix-china-<label>-control`"
+/// substring test — no regex engine required for parity.
+pub fn alias_namespaces_are_disjoint(platforms: &[Platform]) -> bool {
+    for a in platforms {
+        for b in platforms {
+            if a == b {
+                continue;
+            }
+            let needle = format!("#{}", control_room_alias_localpart(*b));
+            let sample = control_room_alias(*a, "example.com");
             if sample.contains(&needle) {
                 return false;
             }
@@ -233,7 +292,7 @@ mod tests {
     }
 
     #[test]
-    fn exclusive_users_namespace_and_empty_aliases_rooms() {
+    fn exclusive_users_and_control_room_alias_namespaces() {
         let reg = generate_registration(&GenerateRegistrationOptions {
             platform: Platform::Dingtalk,
             url: "http://x".to_string(),
@@ -244,8 +303,34 @@ mod tests {
         });
         assert_eq!(reg.namespaces.users.len(), 1);
         assert!(reg.namespaces.users[0].exclusive);
-        assert!(reg.namespaces.aliases.is_empty());
+        assert_eq!(reg.namespaces.aliases.len(), 1);
+        assert!(reg.namespaces.aliases[0].exclusive);
+        assert_eq!(
+            reg.namespaces.aliases[0].regex,
+            control_room_alias_namespace_regex(Platform::Dingtalk)
+        );
         assert!(reg.namespaces.rooms.is_empty());
+    }
+
+    #[test]
+    fn control_room_alias_is_deterministic_per_platform() {
+        assert_eq!(
+            control_room_alias_localpart(Platform::Wecom),
+            "matrix-china-wecom-control"
+        );
+        assert_eq!(
+            control_room_alias(Platform::WechatPersonal, "example.com"),
+            "#matrix-china-wechat-control:example.com"
+        );
+        assert_eq!(
+            control_room_alias_namespace_regex(Platform::Dingtalk),
+            "#matrix-china-dingtalk-control.*"
+        );
+    }
+
+    #[test]
+    fn alias_namespaces_are_pairwise_disjoint() {
+        assert!(alias_namespaces_are_disjoint(&all()));
     }
 
     #[test]
@@ -283,7 +368,12 @@ mod tests {
             "      regex: \"{}\"",
             ghost_namespace_regex(Platform::WechatPersonal)
         )));
-        assert!(yaml.contains("  aliases: []"));
+        assert!(yaml.contains("  aliases:"));
+        assert!(yaml.contains(&format!(
+            "      regex: \"{}\"",
+            control_room_alias_namespace_regex(Platform::WechatPersonal)
+        )));
+        assert!(yaml.contains("  rooms: []"));
         assert!(yaml.ends_with('\n'));
     }
 }

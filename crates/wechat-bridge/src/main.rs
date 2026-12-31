@@ -14,7 +14,9 @@
 //!     half-configured bridge.
 //!   - Serve the axum appservice receiver
 //!     (`PUT /_matrix/app/v1/transactions/{txnId}`, E.1 fallback since
-//!     `matrix-sdk-appservice` is UNPUBLISHED) merged with `GET /health` (I.1).
+//!     `matrix-sdk-appservice` is UNPUBLISHED) with the M6 operator routes
+//!     `GET /health` (I.1) and, when Prometheus is enabled, `GET /metrics`
+//!     (I.6 Tier-2) on the SAME loopback listener.
 //!
 //! The Matrix→WeChat outbound direction is DISABLED in this build: with the gate
 //! off there is no live backend to deliver to, so admitted outbound events are
@@ -27,27 +29,22 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use axum::extract::State;
-use axum::http::StatusCode;
-use axum::response::{IntoResponse, Response};
-use axum::routing::get;
-use axum::{Json, Router};
-
 use matrix_china_wechat::config::{BridgeConfig, DEFAULT_BIND_ADDR, EX_CONFIG};
 use matrix_china_wechat::core::health::{compute_health, AdapterHealthInput, HealthInput};
+use matrix_china_wechat::core::metrics::BridgeMetrics;
+use matrix_china_wechat::core::operator_config::load_operator_config_from_env;
 use matrix_china_wechat::core::registration::{
-    generate_registration, serialize_registration, GenerateRegistrationOptions,
+    generate_registration, platform_label, serialize_registration, GenerateRegistrationOptions,
 };
 use matrix_china_wechat::core::types::Platform;
 use matrix_china_wechat::matrix::events::MatrixEvent;
 use matrix_china_wechat::matrix::live_client::LiveMatrixClient;
-use matrix_china_wechat::matrix::receiver::{router, OutboundHandler, Receiver, ReceiverConfig};
+use matrix_china_wechat::matrix::receiver::{
+    router, ControlRoomSink, OutboundHandler, Receiver, ReceiverConfig,
+};
 use matrix_china_wechat::persist::sqlite::SqliteMappingStore;
 use matrix_china_wechat::persist::store::PortalRow;
 
-/// `health_stall_threshold_ms` (I.1). Silence alone is never a stall; this only
-/// escalates to `stalled` when the liveness probe is also failing.
-const HEALTH_STALL_THRESHOLD_MS: i64 = 30_000;
 /// Bound on the in-process `txnId` LRU (H.4).
 const TXN_DEDUP_CAP: usize = 4096;
 
@@ -104,8 +101,22 @@ async fn main() -> ExitCode {
         }
     };
 
-    // Appservice receiver (E.1) + /health (I.1), both state-erased to Router<()>.
-    let receiver = Arc::new(Receiver::new(
+    // M6 operator posture (I.1 / I.6 / I.11): control-room authz, the Prometheus
+    // `/metrics` toggle, and the `/health` stall threshold — all from the shared,
+    // cross-bridge env loader (mirrors `packages/core/src/operator-config.ts`).
+    let operator = load_operator_config_from_env();
+
+    // I.6 metrics facade: bind the platform label and seed the connected gauge to
+    // the honest offline posture (connected only when the experimental gate is on).
+    let mut metrics = BridgeMetrics::bridge(platform_label(cfg.platform));
+    metrics.set_connected(cfg.allow_personal_wechat);
+
+    // Appservice receiver (E.1) merged with the M6 operator routes `GET /health`
+    // (I.1) and `GET /metrics` (I.6 Tier-2), all on the SAME loopback listener.
+    let platform = cfg.platform;
+    let allow_personal_wechat = cfg.allow_personal_wechat;
+    let stall_threshold_ms = operator.health_stall_threshold_ms;
+    let receiver = Receiver::new(
         ReceiverConfig {
             hs_token: cfg.hs_token.clone(),
             platform: cfg.platform,
@@ -114,12 +125,55 @@ async fn main() -> ExitCode {
         Box::new(store),
         TXN_DEDUP_CAP,
         Arc::new(OfflineOutboundHandler),
-    ));
-    let health_state = HealthState {
-        platform: cfg.platform,
-        allow_personal_wechat: cfg.allow_personal_wechat,
+    )
+    .with_health(move || {
+        compute_health(&HealthInput {
+            // `synapse` stays false until a live homeserver ping succeeds; with the
+            // gate off the adapter is intentionally NOT connected (→ `stalled`, 503).
+            synapse: false,
+            ffmpeg: None,
+            now_ms: now_ms(),
+            stall_threshold_ms,
+            adapters: vec![(
+                platform,
+                AdapterHealthInput {
+                    connected: allow_personal_wechat,
+                    logged_out: Some(false),
+                    accounts: 0,
+                    last_error: if allow_personal_wechat {
+                        None
+                    } else {
+                        Some("personal-WeChat gated off (allow_personal_wechat=false)".to_string())
+                    },
+                    ..Default::default()
+                },
+            )],
+        })
+    });
+
+    // I.6 Tier-2: attach the Prometheus `/metrics` provider only when enabled.
+    let receiver = if operator.metrics_prometheus_enabled {
+        receiver.with_metrics(move || metrics.serialize())
+    } else {
+        receiver
     };
-    let app = router(receiver).merge(health_router(health_state));
+
+    // I.11/G.3: honor configured control rooms. With the experimental gate off
+    // there is no live Matrix client to read power levels or send notices, so the
+    // offline sink logs command attempts without executing them (honest stub).
+    let receiver = if operator.authz.control_room_ids.is_empty() {
+        Arc::new(receiver)
+    } else {
+        eprintln!(
+            "  control rooms configured ({}): commands are logged offline (no live backend to dispatch).",
+            operator.authz.control_room_ids.len()
+        );
+        Arc::new(receiver.with_control_room(Arc::new(OfflineControlRoomSink {
+            rooms: operator.authz.control_room_ids.clone(),
+        })))
+    };
+
+    let app = router(receiver);
 
     // M5 (Part L, D.3.1 option A): the live, Synapse-backed Matrix client is
     // constructed ONLY behind the EXPERIMENTAL personal-WeChat gate AND an
@@ -137,8 +191,13 @@ async fn main() -> ExitCode {
         }
     };
     eprintln!(
-        "listening on {} (PUT /_matrix/app/v1/transactions/{{txnId}}, GET /health)",
-        cfg.bind_addr
+        "listening on {} (PUT /_matrix/app/v1/transactions/{{txnId}}, GET /health{})",
+        cfg.bind_addr,
+        if operator.metrics_prometheus_enabled {
+            ", GET /metrics"
+        } else {
+            ""
+        }
     );
 
     if let Err(err) = axum::serve(listener, app)
@@ -253,48 +312,26 @@ impl OutboundHandler for OfflineOutboundHandler {
     }
 }
 
-/// Shared inputs for the `/health` snapshot.
-#[derive(Clone)]
-struct HealthState {
-    platform: Platform,
-    allow_personal_wechat: bool,
+/// The offline control-room sink (I.11/G.3). With the experimental personal-WeChat
+/// gate off there is no live Matrix client to read power levels or send `m.notice`
+/// replies, so this honest stub recognizes the configured control rooms and logs
+/// each command attempt WITHOUT executing it (mirroring [`OfflineOutboundHandler`]).
+struct OfflineControlRoomSink {
+    rooms: Vec<String>,
 }
 
-fn health_router(state: HealthState) -> Router {
-    Router::new()
-        .route("/health", get(health))
-        .with_state(state)
-}
-
-/// `GET /health` (I.1). Reports the honest posture: with the experimental gate off
-/// the WeChat adapter is intentionally NOT connected (→ `stalled`, 503), and
-/// `synapse` stays false until a live homeserver ping succeeds. The HTTP status
-/// mirrors `HealthReport::http_status` (200 ok / 503 degraded|stalled).
-async fn health(State(state): State<HealthState>) -> Response {
-    let input = HealthInput {
-        synapse: false,
-        ffmpeg: None,
-        now_ms: now_ms(),
-        stall_threshold_ms: HEALTH_STALL_THRESHOLD_MS,
-        adapters: vec![(
-            state.platform,
-            AdapterHealthInput {
-                connected: state.allow_personal_wechat,
-                logged_out: Some(false),
-                accounts: 0,
-                last_error: if state.allow_personal_wechat {
-                    None
-                } else {
-                    Some("personal-WeChat gated off (allow_personal_wechat=false)".to_string())
-                },
-                ..Default::default()
-            },
-        )],
-    };
-    let report = compute_health(&input);
-    let status =
-        StatusCode::from_u16(report.http_status).unwrap_or(StatusCode::SERVICE_UNAVAILABLE);
-    (status, Json(report)).into_response()
+impl ControlRoomSink for OfflineControlRoomSink {
+    fn is_control_room(&self, room_id: &str) -> bool {
+        self.rooms.iter().any(|r| r == room_id)
+    }
+    fn submit(&self, event: &MatrixEvent) {
+        eprintln!(
+            "control-room command (offline, not dispatched): room={} sender={} body={:?}",
+            event.room_id,
+            event.sender,
+            event.body().unwrap_or("")
+        );
+    }
 }
 
 /// Wall-clock ms since the Unix epoch (0 if the clock is before the epoch).

@@ -12,11 +12,13 @@
 use std::sync::{Arc, Mutex};
 
 use axum::extract::{Path, Query, State};
-use axum::http::{HeaderMap, StatusCode};
-use axum::routing::put;
+use axum::http::{header, HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, put};
 use axum::{Json, Router};
 use serde::Deserialize;
 
+use crate::core::health::HealthReport;
 use crate::core::ids::platform_prefix;
 use crate::core::registration::as_bot_mxid;
 use crate::core::types::Platform;
@@ -24,6 +26,13 @@ use crate::persist::dedup::TxnDeduper;
 use crate::persist::store::{MappingStore, PortalRow};
 
 use super::events::{AppserviceTransaction, MatrixEvent};
+
+/// An I.1 `/health` provider (M6): computes the report served by `GET /health`.
+/// The report's `http_status` drives the response code (200 ok / 503 degraded).
+pub type HealthProvider = Arc<dyn Fn() -> HealthReport + Send + Sync>;
+/// An I.6 Tier-2 `/metrics` provider (M6): renders the Prometheus text
+/// exposition served by `GET /metrics` (present only when Prometheus is enabled).
+pub type MetricsProvider = Arc<dyn Fn() -> String + Send + Sync>;
 
 /// Static receiver configuration (registration identity + hs_token).
 #[derive(Debug, Clone)]
@@ -63,6 +72,18 @@ pub trait OutboundHandler: Send + Sync {
     fn handle(&self, portal: &PortalRow, event: &MatrixEvent);
 }
 
+/// The control-room sink (DESIGN.md G.3 / I.11, M6). When an admitted event's room
+/// is a configured control room, [`process_transaction`] hands it here INSTEAD of
+/// forwarding it to a platform. Declared structurally (not tied to a concrete
+/// dispatcher) so the pure receiver never depends on the runtime — mirroring the
+/// TS `ControlRoomSink` interface and avoiding an import cycle.
+pub trait ControlRoomSink: Send + Sync {
+    /// True when `room_id` is one of the configured control rooms.
+    fn is_control_room(&self, room_id: &str) -> bool;
+    /// Accept a control-room event for (async) command dispatch.
+    fn submit(&self, event: &MatrixEvent);
+}
+
 /// Extract the localpart from an `@local:domain` MXID.
 pub fn localpart(mxid: &str) -> Option<&str> {
     let rest = mxid.strip_prefix('@')?;
@@ -89,6 +110,8 @@ pub fn is_own_sender(sender: &str, cfg: &ReceiverConfig) -> bool {
 
 /// The pure transaction pipeline. Verifies the token, dedups the txn id, then
 /// filters + resolves + dispatches each event. Never touches the network.
+// The 8th param (`control_room`) mirrors the TS `processTransaction` M6 signature.
+#[allow(clippy::too_many_arguments)]
 pub fn process_transaction<H>(
     cfg: &ReceiverConfig,
     txn_id: &str,
@@ -97,6 +120,7 @@ pub fn process_transaction<H>(
     store: &dyn MappingStore,
     dedup: &mut TxnDeduper,
     handler: &H,
+    control_room: Option<&dyn ControlRoomSink>,
 ) -> TransactionReport
 where
     H: OutboundHandler + ?Sized,
@@ -126,6 +150,15 @@ where
             report.skipped += 1;
             continue;
         }
+        // G.3/I.11: a control-room event is dispatched to the operator command
+        // handler, NOT forwarded to a platform (checked before the portal lookup).
+        if let Some(sink) = control_room {
+            if sink.is_control_room(&event.room_id) {
+                sink.submit(event);
+                report.admitted += 1;
+                continue;
+            }
+        }
         match store.get_portal_by_room(&event.room_id) {
             Ok(Some(portal)) => {
                 handler.handle(&portal, event);
@@ -148,6 +181,9 @@ pub struct Receiver {
     cfg: ReceiverConfig,
     inner: Mutex<ReceiverInner>,
     handler: Arc<dyn OutboundHandler>,
+    control_room: Option<Arc<dyn ControlRoomSink>>,
+    health: Option<HealthProvider>,
+    metrics: Option<MetricsProvider>,
 }
 
 impl Receiver {
@@ -165,7 +201,37 @@ impl Receiver {
                 dedup: TxnDeduper::new(dedup_cap),
             }),
             handler,
+            control_room: None,
+            health: None,
+            metrics: None,
         }
+    }
+
+    /// Attach the G.3/I.11 control-room sink (M6). When set, admitted events in a
+    /// configured control room are dispatched here instead of to a platform.
+    pub fn with_control_room(mut self, sink: Arc<dyn ControlRoomSink>) -> Self {
+        self.control_room = Some(sink);
+        self
+    }
+
+    /// Attach the I.1 `/health` provider (M6). When set, `GET /health` is served on
+    /// the SAME loopback listener; the report's `http_status` drives the code.
+    pub fn with_health<F>(mut self, provider: F) -> Self
+    where
+        F: Fn() -> HealthReport + Send + Sync + 'static,
+    {
+        self.health = Some(Arc::new(provider));
+        self
+    }
+
+    /// Attach the I.6 Tier-2 `/metrics` provider (M6). When set (Prometheus
+    /// enabled), `GET /metrics` returns the text exposition; otherwise it 404s.
+    pub fn with_metrics<F>(mut self, provider: F) -> Self
+    where
+        F: Fn() -> String + Send + Sync + 'static,
+    {
+        self.metrics = Some(Arc::new(provider));
+        self
     }
 
     /// Run one transaction through the pure pipeline under the state lock.
@@ -187,6 +253,7 @@ impl Receiver {
             store.as_ref(),
             dedup,
             self.handler.as_ref(),
+            self.control_room.as_deref(),
         )
     }
 }
@@ -236,10 +303,53 @@ async fn put_transaction(
     }
 }
 
-/// The appservice HTTP surface: `PUT /_matrix/app/v1/transactions/{txnId}`.
+/// The standard `M_NOT_FOUND` 404 (unknown endpoint / disabled route).
+fn not_found() -> Response {
+    (
+        StatusCode::NOT_FOUND,
+        Json(serde_json::json!({
+            "errcode": "M_NOT_FOUND",
+            "error": "unknown endpoint"
+        })),
+    )
+        .into_response()
+}
+
+/// I.1 `GET /health`: the report's `http_status` (200 ok / 503 degraded/stalled)
+/// drives the response code; 404 when no provider is wired.
+async fn get_health(State(recv): State<Arc<Receiver>>) -> Response {
+    let Some(provider) = recv.health.as_ref() else {
+        return not_found();
+    };
+    let report = provider();
+    let status = StatusCode::from_u16(report.http_status).unwrap_or(StatusCode::OK);
+    (status, Json(report)).into_response()
+}
+
+/// I.6 Tier-2 `GET /metrics`: the Prometheus text exposition; 404 when the
+/// provider is absent (Prometheus disabled).
+async fn get_metrics(State(recv): State<Arc<Receiver>>) -> Response {
+    let Some(provider) = recv.metrics.as_ref() else {
+        return not_found();
+    };
+    (
+        [(
+            header::CONTENT_TYPE,
+            "text/plain; version=0.0.4; charset=utf-8",
+        )],
+        provider(),
+    )
+        .into_response()
+}
+
+/// The appservice HTTP surface: `PUT /_matrix/app/v1/transactions/{txnId}` plus the
+/// M6 operator routes `GET /health` (I.1) and `GET /metrics` (I.6 Tier-2), all on
+/// the SAME loopback listener. `/health` + `/metrics` 404 when unwired/disabled.
 pub fn router(recv: Arc<Receiver>) -> Router {
     Router::new()
         .route("/_matrix/app/v1/transactions/{txnId}", put(put_transaction))
+        .route("/health", get(get_health))
+        .route("/metrics", get(get_metrics))
         .with_state(recv)
 }
 
@@ -330,8 +440,16 @@ mod tests {
         let body = AppserviceTransaction {
             events: vec![message("$1", "!bridged:localhost", "@alice:localhost")],
         };
-        let report =
-            process_transaction(&cfg(), "t1", "wrong", &body, &store, &mut dedup, &handler);
+        let report = process_transaction(
+            &cfg(),
+            "t1",
+            "wrong",
+            &body,
+            &store,
+            &mut dedup,
+            &handler,
+            None,
+        );
         assert_eq!(report.rejected, Some(RejectReason::BadToken));
         assert!(handler.recorded().is_empty());
     }
@@ -352,6 +470,7 @@ mod tests {
             &store,
             &mut dedup,
             &handler,
+            None,
         );
         assert_eq!(first.admitted, 1);
         let second = process_transaction(
@@ -362,6 +481,7 @@ mod tests {
             &store,
             &mut dedup,
             &handler,
+            None,
         );
         assert_eq!(second.rejected, Some(RejectReason::DuplicateTxn));
         assert_eq!(handler.recorded().len(), 1);
@@ -396,6 +516,7 @@ mod tests {
             &store,
             &mut dedup,
             &handler,
+            None,
         );
         assert_eq!(report.admitted, 2);
         assert_eq!(report.skipped, 4);
@@ -502,5 +623,137 @@ mod tests {
         let resp = app.oneshot(bad_req).await.unwrap();
         assert_eq!(resp.status(), StatusCode::FORBIDDEN);
         assert_eq!(handler.recorded().len(), 1);
+    }
+
+    /// A [`ControlRoomSink`] that records submitted event ids for a fixed room set.
+    struct RecordingSink {
+        control_rooms: Vec<String>,
+        submitted: Mutex<Vec<String>>,
+    }
+
+    impl RecordingSink {
+        fn new(rooms: &[&str]) -> Self {
+            Self {
+                control_rooms: rooms.iter().map(|r| (*r).to_string()).collect(),
+                submitted: Mutex::new(Vec::new()),
+            }
+        }
+        fn submitted(&self) -> Vec<String> {
+            self.submitted.lock().unwrap().clone()
+        }
+    }
+
+    impl ControlRoomSink for RecordingSink {
+        fn is_control_room(&self, room_id: &str) -> bool {
+            self.control_rooms.iter().any(|r| r == room_id)
+        }
+        fn submit(&self, event: &MatrixEvent) {
+            self.submitted.lock().unwrap().push(event.event_id.clone());
+        }
+    }
+
+    #[test]
+    fn control_room_events_are_dispatched_not_forwarded() {
+        let store = seeded_store();
+        let handler = RecordingHandler::new();
+        let sink = RecordingSink::new(&["!control:localhost"]);
+        let mut dedup = TxnDeduper::new(16);
+        let body = AppserviceTransaction {
+            events: vec![
+                message("$cmd", "!control:localhost", "@alice:localhost"), // control room
+                message("$chat", "!bridged:localhost", "@alice:localhost"), // portal
+            ],
+        };
+        let report = process_transaction(
+            &cfg(),
+            "t1",
+            "hs-secret",
+            &body,
+            &store,
+            &mut dedup,
+            &handler,
+            Some(&sink),
+        );
+        // Both admitted; the control-room event goes to the sink, the portal one to
+        // the platform handler (G.3/I.11: never forwarded to a platform).
+        assert_eq!(report.admitted, 2);
+        assert_eq!(report.skipped, 0);
+        assert_eq!(sink.submitted(), vec!["$cmd".to_string()]);
+        let recorded = handler.recorded();
+        assert_eq!(recorded.len(), 1);
+        assert_eq!(recorded[0].1, "$chat");
+    }
+
+    #[tokio::test]
+    async fn router_serves_health_and_metrics() {
+        use crate::core::health::{compute_health, HealthInput};
+        use axum::body::{to_bytes, Body};
+        use axum::http::Request;
+        use tower::ServiceExt;
+
+        let handler = Arc::new(RecordingHandler::new());
+        let recv = Arc::new(
+            Receiver::new(cfg(), Box::new(seeded_store()), 16, handler)
+                .with_health(|| {
+                    compute_health(&HealthInput {
+                        synapse: true,
+                        ffmpeg: Some(true),
+                        now_ms: 0,
+                        stall_threshold_ms: 60_000,
+                        adapters: vec![],
+                    })
+                })
+                .with_metrics(|| "# HELP demo help\n".to_string()),
+        );
+        let app = router(recv);
+
+        // GET /health -> 200 + JSON report (status ok, httpStatus 200).
+        let health_req = Request::builder()
+            .method("GET")
+            .uri("/health")
+            .body(Body::empty())
+            .unwrap();
+        let resp = app.clone().oneshot(health_req).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        let bytes = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+        let report: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(report["status"], "ok");
+        assert_eq!(report["httpStatus"], 200);
+
+        // GET /metrics -> 200 + Prometheus text exposition.
+        let metrics_req = Request::builder()
+            .method("GET")
+            .uri("/metrics")
+            .body(Body::empty())
+            .unwrap();
+        let resp = app.clone().oneshot(metrics_req).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        assert_eq!(
+            resp.headers().get(header::CONTENT_TYPE).unwrap(),
+            "text/plain; version=0.0.4; charset=utf-8"
+        );
+        let bytes = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+        assert_eq!(&bytes[..], b"# HELP demo help\n");
+    }
+
+    #[tokio::test]
+    async fn router_404s_health_and_metrics_when_unwired() {
+        use axum::body::Body;
+        use axum::http::Request;
+        use tower::ServiceExt;
+
+        let handler = Arc::new(RecordingHandler::new());
+        let recv = Arc::new(Receiver::new(cfg(), Box::new(seeded_store()), 16, handler));
+        let app = router(recv);
+
+        for uri in ["/health", "/metrics"] {
+            let req = Request::builder()
+                .method("GET")
+                .uri(uri)
+                .body(Body::empty())
+                .unwrap();
+            let resp = app.clone().oneshot(req).await.unwrap();
+            assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+        }
     }
 }

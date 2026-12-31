@@ -12,6 +12,8 @@ pub mod health;
 pub mod ids;
 pub mod media;
 pub mod media_failure;
+pub mod metrics;
+pub mod operator_config;
 pub mod pacing;
 pub mod provisioning;
 pub mod registration;

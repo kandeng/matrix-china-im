@@ -17,6 +17,7 @@ use matrix_china_wechat::core::media::{
     msg_type_for_mime, parse_mxc, sniff_mime_type, transcode_decision, MediaConfig,
 };
 use matrix_china_wechat::core::media_failure::{resolve_media_failure, MediaFailureInput};
+use matrix_china_wechat::core::metrics::{LabelValues, MetricDefinition, MetricsRegistry};
 use matrix_china_wechat::core::pacing::{check_daily_cap, typing_delay, Mulberry32, PacingConfig};
 use matrix_china_wechat::core::sanitize::{sanitize_remote_string, SanitizeOptions};
 use matrix_china_wechat::core::sender_prefix::{
@@ -387,6 +388,51 @@ fn amss_card_conformance() {
                 serde_json::to_value(&got).unwrap(),
                 c["expected"],
                 "card/{}",
+                name(c)
+            );
+        }
+    }
+}
+
+#[test]
+fn amss_metrics_conformance() {
+    for file in load_family("metrics") {
+        for c in cases(&file) {
+            let inp = &c["input"];
+            let mut reg = MetricsRegistry::new();
+            for d in inp["definitions"]
+                .as_array()
+                .map(Vec::as_slice)
+                .unwrap_or(&[])
+            {
+                let def: MetricDefinition =
+                    serde_json::from_value(d.clone()).expect("MetricDefinition");
+                reg.define(def);
+            }
+            for o in inp["ops"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
+                let mut labels: LabelValues = LabelValues::new();
+                if let Some(obj) = o["labels"].as_object() {
+                    for (k, v) in obj {
+                        labels.insert(k.clone(), v.as_str().unwrap_or("").to_string());
+                    }
+                }
+                let name = o["name"].as_str().unwrap();
+                match o["op"].as_str().unwrap() {
+                    "inc" => {
+                        let amount = o["amount"].as_f64().unwrap_or(1.0);
+                        reg.inc(name, labels, amount);
+                    }
+                    "set" => {
+                        let value = o["value"].as_f64().unwrap();
+                        reg.set(name, labels, value);
+                    }
+                    other => panic!("unknown metrics op: {other}"),
+                }
+            }
+            assert_eq!(
+                reg.serialize(),
+                c["expected"].as_str().unwrap(),
+                "metrics/{}",
                 name(c)
             );
         }

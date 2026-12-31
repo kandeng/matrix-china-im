@@ -23,6 +23,19 @@ pub enum ControlCommandName {
     Help,
 }
 
+impl ControlCommandName {
+    /// The kebab-case wire/display string (`"status"`, `"list-portals"`, …).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ControlCommandName::Status => "status",
+            ControlCommandName::ListPortals => "list-portals",
+            ControlCommandName::RetryFailed => "retry-failed",
+            ControlCommandName::Login => "login",
+            ControlCommandName::Help => "help",
+        }
+    }
+}
+
 /// A parsed `!<verb> [args…]` command.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParsedCommand {
@@ -169,28 +182,202 @@ pub fn render_login_notice(platform: &str, expires_in_seconds: Option<u64>) -> N
     notice(format!("Starting {platform} login flow{hint}."))
 }
 
+// -- I.11 control-room authorization (two-layer: PL + MXID allowlist) -------
+
+/// The privilege tier of a command (I.11). Read/diagnostic and state-changing
+/// commands both require PL ≥ `min_pl_write`; destructive commands (an extension
+/// point, NOT built in M6) would require PL ≥ `min_pl_destructive`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CommandTier {
+    Read,
+    Write,
+    Destructive,
+}
+
+/// The M6 command set is read/write only — no destructive commands are built.
+pub fn command_tier(cmd: &ParsedCommand) -> CommandTier {
+    match cmd.name {
+        ControlCommandName::Status | ControlCommandName::ListPortals | ControlCommandName::Help => {
+            CommandTier::Read
+        }
+        ControlCommandName::RetryFailed | ControlCommandName::Login => CommandTier::Write,
+    }
+}
+
+/// Control-room authz config (I.11 / M.6 env knobs). Commands are honored ONLY in
+/// `control_room_ids`, ONLY from senders on the `admins` MXID allowlist, and ONLY
+/// at or above the tier's power-level minimum.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ControlRoomAuthz {
+    /// Room ids where commands are honored (never portal rooms).
+    pub control_room_ids: Vec<String>,
+    /// Operator MXID allowlist (`control_room_admins`).
+    pub admins: Vec<String>,
+    /// PL minimum for read/write commands (`control_room_min_pl_write`, default 50).
+    pub min_pl_write: i64,
+    /// PL minimum for destructive commands (`control_room_min_pl_destructive`, default 100).
+    pub min_pl_destructive: i64,
+}
+
+impl Default for ControlRoomAuthz {
+    /// Default authz posture: no control rooms, no admins (fail-closed).
+    fn default() -> Self {
+        ControlRoomAuthz {
+            control_room_ids: Vec::new(),
+            admins: Vec::new(),
+            min_pl_write: 50,
+            min_pl_destructive: 100,
+        }
+    }
+}
+
+/// Default authz posture: no control rooms, no admins (fail-closed).
+pub fn default_control_room_authz() -> ControlRoomAuthz {
+    ControlRoomAuthz::default()
+}
+
+/// The room/sender context a command arrived in (for the authz decision).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ControlCommandContext {
+    pub room_id: String,
+    pub sender: String,
+    /// The sender's power level in `room_id` (0 when unset).
+    pub sender_pl: i64,
+}
+
+/// Why a command was refused (I.11 reject+log+alert).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AuthzDenyReason {
+    NotControlRoom,
+    InsufficientPl,
+    NotAllowlisted,
+}
+
+impl AuthzDenyReason {
+    /// The wire/display string (`"not_control_room"`, …).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            AuthzDenyReason::NotControlRoom => "not_control_room",
+            AuthzDenyReason::InsufficientPl => "insufficient_pl",
+            AuthzDenyReason::NotAllowlisted => "not_allowlisted",
+        }
+    }
+}
+
+/// The outcome of the two-layer authz check.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AuthzDecision {
+    Allow,
+    Deny { reason: AuthzDenyReason },
+}
+
+/// The power level a tier requires under `authz`.
+pub fn required_pl_for(tier: CommandTier, authz: &ControlRoomAuthz) -> i64 {
+    match tier {
+        CommandTier::Destructive => authz.min_pl_destructive,
+        CommandTier::Read | CommandTier::Write => authz.min_pl_write,
+    }
+}
+
+/// I.11 two-layer authz. Checks, in order: (1) the room is a configured control
+/// room; (2) the sender meets the command tier's power-level minimum; (3) the
+/// sender is on the MXID allowlist. Every layer must pass.
+pub fn authorize_control_command(
+    ctx: &ControlCommandContext,
+    cmd: &ParsedCommand,
+    authz: &ControlRoomAuthz,
+) -> AuthzDecision {
+    if !authz.control_room_ids.iter().any(|r| r == &ctx.room_id) {
+        return AuthzDecision::Deny {
+            reason: AuthzDenyReason::NotControlRoom,
+        };
+    }
+    let required = required_pl_for(command_tier(cmd), authz);
+    if ctx.sender_pl < required {
+        return AuthzDecision::Deny {
+            reason: AuthzDenyReason::InsufficientPl,
+        };
+    }
+    if !authz.admins.iter().any(|a| a == &ctx.sender) {
+        return AuthzDecision::Deny {
+            reason: AuthzDenyReason::NotAllowlisted,
+        };
+    }
+    AuthzDecision::Allow
+}
+
+/// The security `m.notice` posted on an unauthorized attempt (I.11: reject + log +
+/// alert, never silently ignore). Deliberately echoes only the command VERB — no
+/// args (which may carry MXIDs/paths) and no secrets (I.3).
+pub fn render_unauthorized_notice(cmd: &ParsedCommand, reason: AuthzDenyReason) -> NoticeEvent {
+    let why = match reason {
+        AuthzDenyReason::NotControlRoom => "this room is not a control room",
+        AuthzDenyReason::InsufficientPl => "insufficient power level",
+        AuthzDenyReason::NotAllowlisted => "sender is not an authorized operator",
+    };
+    notice(format!(
+        "Unauthorized control command rejected: !{} ({why}). This attempt was logged.",
+        cmd.name.as_str()
+    ))
+}
+
 /// Runtime dependencies the control room needs to answer commands.
 pub trait ControlRoomDeps {
+    /// I.11 authz config; commands outside it are rejected.
+    fn authz(&self) -> &ControlRoomAuthz;
     fn get_health(&self) -> HealthReport;
     fn list_portals(&self) -> Vec<PortalRow>;
     /// Re-queue failed outbox entries; returns how many were re-queued.
     fn retry_failed(&self) -> usize;
+    /// Optional login handler (M6 wires the real per-platform port). When it
+    /// returns `None`, `!<platform> login` falls back to [`render_login_notice`].
+    fn login(&self, platform: &str) -> Option<NoticeEvent> {
+        let _ = platform;
+        None
+    }
+    /// Optional hook invoked on an unauthorized attempt (I.11 reject+log+alert):
+    /// the runtime uses it to log the sender MXID + command and bump the metric.
+    fn on_unauthorized(
+        &self,
+        ctx: &ControlCommandContext,
+        cmd: &ParsedCommand,
+        reason: AuthzDenyReason,
+    ) {
+        let _ = (ctx, cmd, reason);
+    }
 }
 
 /// Dispatch a control-room body to a `m.notice` response, or `None` when the body
-/// is not a command.
-pub fn handle_control_command(body: &str, deps: &dyn ControlRoomDeps) -> Option<NoticeEvent> {
+/// is not a command. Every command is gated by the I.11 two-layer authz: an
+/// unauthorized attempt returns the security notice (and fires `on_unauthorized`),
+/// never the command's output.
+pub fn handle_control_command(
+    body: &str,
+    ctx: &ControlCommandContext,
+    deps: &dyn ControlRoomDeps,
+) -> Option<NoticeEvent> {
     let cmd = parse_control_command(body)?;
-    Some(match cmd.name {
-        ControlCommandName::Status => render_status_notice(&deps.get_health()),
-        ControlCommandName::ListPortals => render_portals_notice(&deps.list_portals()),
-        ControlCommandName::RetryFailed => render_retry_failed_notice(deps.retry_failed()),
-        ControlCommandName::Login => render_login_notice(
-            cmd.args.first().map(|s| s.as_str()).unwrap_or("unknown"),
-            None,
-        ),
-        ControlCommandName::Help => render_help_notice(),
-    })
+    match authorize_control_command(ctx, &cmd, deps.authz()) {
+        AuthzDecision::Deny { reason } => {
+            deps.on_unauthorized(ctx, &cmd, reason);
+            Some(render_unauthorized_notice(&cmd, reason))
+        }
+        AuthzDecision::Allow => Some(match cmd.name {
+            ControlCommandName::Status => render_status_notice(&deps.get_health()),
+            ControlCommandName::ListPortals => render_portals_notice(&deps.list_portals()),
+            ControlCommandName::RetryFailed => render_retry_failed_notice(deps.retry_failed()),
+            ControlCommandName::Login => {
+                let platform = cmd.args.first().map(String::as_str).unwrap_or("unknown");
+                deps.login(platform)
+                    .unwrap_or_else(|| render_login_notice(platform, None))
+            }
+            ControlCommandName::Help => render_help_notice(),
+        }),
+    }
 }
 
 #[cfg(test)]
@@ -253,8 +440,36 @@ mod tests {
         assert!(parse_control_command("!slack login").is_none());
     }
 
-    struct Deps;
+    struct Deps {
+        authz: ControlRoomAuthz,
+    }
+
+    const CONTROL_ROOM: &str = "!control:example.com";
+    const ADMIN: &str = "@op:example.com";
+
+    fn test_deps() -> Deps {
+        Deps {
+            authz: ControlRoomAuthz {
+                control_room_ids: vec![CONTROL_ROOM.to_string()],
+                admins: vec![ADMIN.to_string()],
+                min_pl_write: 50,
+                min_pl_destructive: 100,
+            },
+        }
+    }
+
+    fn ctx() -> ControlCommandContext {
+        ControlCommandContext {
+            room_id: CONTROL_ROOM.to_string(),
+            sender: ADMIN.to_string(),
+            sender_pl: 100,
+        }
+    }
+
     impl ControlRoomDeps for Deps {
+        fn authz(&self) -> &ControlRoomAuthz {
+            &self.authz
+        }
         fn get_health(&self) -> HealthReport {
             HealthReport {
                 status: HealthStatus::Ok,
@@ -296,7 +511,7 @@ mod tests {
 
     #[test]
     fn handle_returns_none_for_non_commands() {
-        assert!(handle_control_command("hi", &Deps).is_none());
+        assert!(handle_control_command("hi", &ctx(), &test_deps()).is_none());
     }
 
     #[test]
@@ -308,7 +523,7 @@ mod tests {
             "!wechat login",
             "!help",
         ] {
-            let out = handle_control_command(body, &Deps).unwrap();
+            let out = handle_control_command(body, &ctx(), &test_deps()).unwrap();
             assert_eq!(out.msgtype, "m.notice");
             assert!(!out.body.is_empty());
         }
@@ -316,7 +531,7 @@ mod tests {
 
     #[test]
     fn status_renders_overall_and_per_adapter_lines() {
-        let out = render_status_notice(&Deps.get_health());
+        let out = render_status_notice(&test_deps().get_health());
         assert!(out.body.contains("status: ok (http 200)"));
         assert!(out.body.contains("synapse: true"));
         assert!(out.body.contains("dingtalk:"));
@@ -324,16 +539,194 @@ mod tests {
 
     #[test]
     fn retry_failed_reports_count() {
-        assert!(handle_control_command("!retry-failed", &Deps)
-            .unwrap()
-            .body
-            .contains('2'));
+        assert!(
+            handle_control_command("!retry-failed", &ctx(), &test_deps())
+                .unwrap()
+                .body
+                .contains('2')
+        );
     }
 
     #[test]
     fn list_portals_lists_mapped_rooms() {
-        let body = handle_control_command("!list-portals", &Deps).unwrap().body;
+        let body = handle_control_command("!list-portals", &ctx(), &test_deps())
+            .unwrap()
+            .body;
         assert!(body.contains("cidXYZ"));
         assert!(body.contains("!room:example.com"));
+    }
+
+    #[test]
+    fn command_tiers_are_read_or_write_only() {
+        assert_eq!(
+            command_tier(&parse_control_command("!status").unwrap()),
+            CommandTier::Read
+        );
+        assert_eq!(
+            command_tier(&parse_control_command("!help").unwrap()),
+            CommandTier::Read
+        );
+        assert_eq!(
+            command_tier(&parse_control_command("!list-portals").unwrap()),
+            CommandTier::Read
+        );
+        assert_eq!(
+            command_tier(&parse_control_command("!retry-failed").unwrap()),
+            CommandTier::Write
+        );
+        assert_eq!(
+            command_tier(&parse_control_command("!wecom login").unwrap()),
+            CommandTier::Write
+        );
+    }
+
+    #[test]
+    fn default_authz_is_fail_closed() {
+        let a = default_control_room_authz();
+        assert!(a.control_room_ids.is_empty());
+        assert!(a.admins.is_empty());
+        assert_eq!(a.min_pl_write, 50);
+        assert_eq!(a.min_pl_destructive, 100);
+        let cmd = parse_control_command("!status").unwrap();
+        assert_eq!(
+            authorize_control_command(&ctx(), &cmd, &a),
+            AuthzDecision::Deny {
+                reason: AuthzDenyReason::NotControlRoom
+            }
+        );
+    }
+
+    #[test]
+    fn deny_reasons_in_check_order() {
+        let cmd = parse_control_command("!status").unwrap();
+        let authz = test_deps().authz;
+        // (1) wrong room
+        let wrong_room = ControlCommandContext {
+            room_id: "!other:example.com".to_string(),
+            sender: ADMIN.to_string(),
+            sender_pl: 100,
+        };
+        assert_eq!(
+            authorize_control_command(&wrong_room, &cmd, &authz),
+            AuthzDecision::Deny {
+                reason: AuthzDenyReason::NotControlRoom
+            }
+        );
+        // (2) insufficient PL
+        let low_pl = ControlCommandContext {
+            sender_pl: 10,
+            ..ctx()
+        };
+        assert_eq!(
+            authorize_control_command(&low_pl, &cmd, &authz),
+            AuthzDecision::Deny {
+                reason: AuthzDenyReason::InsufficientPl
+            }
+        );
+        // (3) not allowlisted (high PL, unknown sender)
+        let evil = ControlCommandContext {
+            sender: "@evil:example.com".to_string(),
+            ..ctx()
+        };
+        assert_eq!(
+            authorize_control_command(&evil, &cmd, &authz),
+            AuthzDecision::Deny {
+                reason: AuthzDenyReason::NotAllowlisted
+            }
+        );
+        // all layers pass
+        assert_eq!(
+            authorize_control_command(&ctx(), &cmd, &authz),
+            AuthzDecision::Allow
+        );
+    }
+
+    #[test]
+    fn unauthorized_attempt_returns_security_notice_not_output() {
+        struct Recording {
+            authz: ControlRoomAuthz,
+            hits: std::cell::RefCell<Vec<(String, String)>>,
+        }
+        impl ControlRoomDeps for Recording {
+            fn authz(&self) -> &ControlRoomAuthz {
+                &self.authz
+            }
+            fn get_health(&self) -> HealthReport {
+                test_deps().get_health()
+            }
+            fn list_portals(&self) -> Vec<PortalRow> {
+                vec![]
+            }
+            fn retry_failed(&self) -> usize {
+                99
+            }
+            fn on_unauthorized(
+                &self,
+                ctx: &ControlCommandContext,
+                cmd: &ParsedCommand,
+                reason: AuthzDenyReason,
+            ) {
+                self.hits.borrow_mut().push((
+                    ctx.sender.clone(),
+                    format!("{}:{}", cmd.name.as_str(), reason.as_str()),
+                ));
+            }
+        }
+        let deps = Recording {
+            authz: ControlRoomAuthz {
+                control_room_ids: vec![CONTROL_ROOM.to_string()],
+                admins: vec![ADMIN.to_string()],
+                min_pl_write: 50,
+                min_pl_destructive: 100,
+            },
+            hits: std::cell::RefCell::new(Vec::new()),
+        };
+        let evil = ControlCommandContext {
+            sender: "@evil:example.com".to_string(),
+            ..ctx()
+        };
+        let out = handle_control_command("!retry-failed", &evil, &deps).unwrap();
+        assert_eq!(out.msgtype, "m.notice");
+        assert!(out
+            .body
+            .contains("Unauthorized control command rejected: !retry-failed"));
+        assert!(out.body.contains("sender is not an authorized operator"));
+        assert!(out.body.contains("This attempt was logged."));
+        assert_eq!(
+            deps.hits.borrow().clone(),
+            vec![(
+                "@evil:example.com".to_string(),
+                "retry-failed:not_allowlisted".to_string()
+            )]
+        );
+    }
+
+    #[test]
+    fn login_uses_handler_when_provided() {
+        struct WithLogin {
+            authz: ControlRoomAuthz,
+        }
+        impl ControlRoomDeps for WithLogin {
+            fn authz(&self) -> &ControlRoomAuthz {
+                &self.authz
+            }
+            fn get_health(&self) -> HealthReport {
+                test_deps().get_health()
+            }
+            fn list_portals(&self) -> Vec<PortalRow> {
+                vec![]
+            }
+            fn retry_failed(&self) -> usize {
+                0
+            }
+            fn login(&self, platform: &str) -> Option<NoticeEvent> {
+                Some(notice(format!("login:{platform}")))
+            }
+        }
+        let deps = WithLogin {
+            authz: test_deps().authz,
+        };
+        let out = handle_control_command("!wecom login", &ctx(), &deps).unwrap();
+        assert_eq!(out.body, "login:wecom");
     }
 }

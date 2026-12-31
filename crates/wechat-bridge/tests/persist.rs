@@ -170,6 +170,36 @@ fn outbox_drains_per_conversation_fifo_and_respects_next_attempt_at() {
 }
 
 #[test]
+fn outbox_requeue_failed_resets_only_failed_rows() {
+    let s = store();
+    // A fresh row (attempts=0) and a failed row (attempts>0, pushed into the future).
+    s.outbox_enqueue(&OutboxEnqueue {
+        platform: Platform::Wecom,
+        remote_conversation_id: "fresh".to_string(),
+        payload_json: r#"{"n":1}"#.to_string(),
+        created_at: 1,
+        next_attempt_at: 0,
+    })
+    .unwrap();
+    let failed_id = s
+        .outbox_enqueue(&OutboxEnqueue {
+            platform: Platform::Wecom,
+            remote_conversation_id: "failed".to_string(),
+            payload_json: r#"{"n":2}"#.to_string(),
+            created_at: 2,
+            next_attempt_at: 0,
+        })
+        .unwrap();
+    s.outbox_update(failed_id, 4, 10_000).unwrap();
+    // Only the failed row is re-queued (attempts reset, re-due at now).
+    assert_eq!(s.outbox_requeue_failed(500).unwrap(), 1);
+    let due = s.outbox_due(500, 10).unwrap();
+    assert!(due.iter().any(|r| r.id == failed_id && r.attempts == 0));
+    // Idempotent: nothing has attempts>0 now.
+    assert_eq!(s.outbox_requeue_failed(500).unwrap(), 0);
+}
+
+#[test]
 fn session_round_trips_with_last_writer_wins() {
     let s = store();
     s.put_session(&SessionRow {

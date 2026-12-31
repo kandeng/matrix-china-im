@@ -29,6 +29,6 @@ pub use events::{AppserviceTransaction, MatrixEvent};
 pub use live_client::LiveMatrixClient;
 pub use media::{is_valid_mxc, parse_mxc, MediaErrorCode, MxcUri, TranscodeTarget};
 pub use receiver::{
-    is_own_sender, localpart, process_transaction, router, OutboundHandler, Receiver,
-    ReceiverConfig, RejectReason, TransactionReport,
+    is_own_sender, localpart, process_transaction, router, ControlRoomSink, HealthProvider,
+    MetricsProvider, OutboundHandler, Receiver, ReceiverConfig, RejectReason, TransactionReport,
 };
