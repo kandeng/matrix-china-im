@@ -1,0 +1,32 @@
+{
+  "family": "portal-state",
+  "rules": ["PORTAL-STATE-1", "PORTAL-STATE-2", "PORTAL-STATE-3", "PORTAL-STATE-4"],
+  "fn": "interpretPortalState",
+  "cases": [
+    {
+      "name": "present-hint-is-non-authoritative",
+      "input": { "platform": "WeCom", "remote_conversation_id": "conv1", "is_group": false, "bridge_version": "0.0.0" },
+      "expected": { "platform": "WeCom", "remoteConversationId": "conv1", "isGroup": false, "authoritative": false }
+    },
+    {
+      "name": "neutral-mode-platform-is-null",
+      "input": { "platform": null, "remote_conversation_id": "conv1", "is_group": true, "bridge_version": "0.0.0" },
+      "expected": { "platform": null, "remoteConversationId": "conv1", "isGroup": true, "authoritative": false }
+    },
+    {
+      "name": "absent-content-neutral-default",
+      "input": null,
+      "expected": { "platform": null, "remoteConversationId": null, "isGroup": null, "authoritative": false }
+    },
+    {
+      "name": "tampered-malformed-degrades-to-neutral",
+      "input": { "platform": 123, "remote_conversation_id": { "spoofed": true }, "is_group": "yes" },
+      "expected": { "platform": null, "remoteConversationId": null, "isGroup": null, "authoritative": false }
+    },
+    {
+      "name": "partial-tamper-keeps-only-valid-fields",
+      "input": { "platform": "WeCom", "remote_conversation_id": "conv1", "is_group": "nope" },
+      "expected": { "platform": "WeCom", "remoteConversationId": "conv1", "isGroup": null, "authoritative": false }
+    }
+  ]
+}

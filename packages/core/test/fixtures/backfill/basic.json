@@ -1,0 +1,78 @@
+{
+  "family": "backfill",
+  "rules": ["BACKFILL-1", "BACKFILL-2", "BACKFILL-3", "BACKFILL-4"],
+  "fn": "decideRelay",
+  "cases": [
+    {
+      "name": "marker-text-never-a-turn",
+      "input": {
+        "event": {
+          "type": "m.room.message",
+          "origin_server_ts": 500,
+          "content": { "msgtype": "m.text", "body": "an old message", "im.matrix_china.backfill": true }
+        },
+        "context": { "botJoinedAt": 1000 }
+      },
+      "expected": "ignore_backfill"
+    },
+    {
+      "name": "marker-media-never-a-turn",
+      "input": {
+        "event": {
+          "type": "m.room.message",
+          "content": { "msgtype": "m.image", "body": "pic.png", "url": "mxc://localhost/x", "im.matrix_china.backfill": true }
+        },
+        "context": {}
+      },
+      "expected": "ignore_backfill"
+    },
+    {
+      "name": "historical-origin-ts-with-marker",
+      "input": {
+        "event": {
+          "type": "m.room.message",
+          "origin_server_ts": 100,
+          "content": { "msgtype": "m.text", "body": "history", "im.matrix_china.backfill": true }
+        },
+        "context": { "botJoinedAt": 1000 }
+      },
+      "expected": "ignore_backfill"
+    },
+    {
+      "name": "stripped-marker-stale-freshness-gate",
+      "input": {
+        "event": {
+          "type": "m.room.message",
+          "origin_server_ts": 500,
+          "content": { "msgtype": "m.text", "body": "predates the bot join" }
+        },
+        "context": { "botJoinedAt": 1000 }
+      },
+      "expected": "ignore_stale"
+    },
+    {
+      "name": "stripped-marker-fresh-relays",
+      "input": {
+        "event": {
+          "type": "m.room.message",
+          "origin_server_ts": 2000,
+          "content": { "msgtype": "m.text", "body": "after the bot join" }
+        },
+        "context": { "botJoinedAt": 1000 }
+      },
+      "expected": "relay"
+    },
+    {
+      "name": "freshness-gate-skipped-when-join-unknown",
+      "input": {
+        "event": {
+          "type": "m.room.message",
+          "origin_server_ts": 500,
+          "content": { "msgtype": "m.text", "body": "no join context" }
+        },
+        "context": {}
+      },
+      "expected": "relay"
+    }
+  ]
+}

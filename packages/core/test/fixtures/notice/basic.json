@@ -1,0 +1,68 @@
+{
+  "family": "notice",
+  "rules": ["NOTICE-1", "NOTICE-2", "NOTICE-3"],
+  "fn": "decideRelay",
+  "cases": [
+    {
+      "name": "system-notice-ignored",
+      "input": {
+        "event": {
+          "type": "m.room.message",
+          "content": { "msgtype": "m.notice", "body": "bridge back-pressure: slowed down" }
+        },
+        "context": {}
+      },
+      "expected": "ignore_notice"
+    },
+    {
+      "name": "media-failure-placeholder-notice-ignored",
+      "input": {
+        "event": {
+          "type": "m.room.message",
+          "content": {
+            "msgtype": "m.notice",
+            "body": "Media could not be delivered (unsupported_codec).",
+            "im.matrix_china.media_error": { "code": "unsupported_codec" }
+          }
+        },
+        "context": {}
+      },
+      "expected": "ignore_notice"
+    },
+    {
+      "name": "control-room-feedback-notice-ignored",
+      "input": {
+        "event": {
+          "type": "m.room.message",
+          "content": { "msgtype": "m.notice", "body": "!status: synapse up, 2 portals" }
+        },
+        "context": { "botJoinedAt": 1000 }
+      },
+      "expected": "ignore_notice"
+    },
+    {
+      "name": "actionable-human-text-relays",
+      "input": {
+        "event": {
+          "type": "m.room.message",
+          "origin_server_ts": 2000,
+          "content": { "msgtype": "m.text", "body": "a real human turn" }
+        },
+        "context": { "botJoinedAt": 1000 }
+      },
+      "expected": "relay"
+    },
+    {
+      "name": "notice-ignored-even-when-fresh",
+      "input": {
+        "event": {
+          "type": "m.room.message",
+          "origin_server_ts": 5000,
+          "content": { "msgtype": "m.notice", "body": "fresh but still a notice" }
+        },
+        "context": { "botJoinedAt": 1000 }
+      },
+      "expected": "ignore_notice"
+    }
+  ]
+}

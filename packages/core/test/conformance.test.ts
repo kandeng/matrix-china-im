@@ -9,6 +9,7 @@ import {
   withinCatchupWindow,
 } from "../src/timestamps.js";
 import { deriveIsGroup } from "../src/ids.js";
+import { decideRelay, interpretPortalState } from "../src/consumer-semantics.js";
 
 const FIX = "test/fixtures";
 
@@ -61,5 +62,27 @@ describe("AMSS ID-* conformance", () => {
             c.input.conversationType,
           ),
         ).toBe(c.expected);
+      });
+});
+
+// M7: the shared consumer-relay vectors (BACKFILL-*/NOTICE-*). The exact JSON is
+// asserted identically by the Rust wechat-bridge suite (Batch C) and the real
+// dsh_movie consumer contract-test (Batch F) — G.6 #6 two-sided.
+describe("AMSS BACKFILL-*/NOTICE-* consumer relay conformance", () => {
+  for (const dir of ["backfill", "notice"])
+    for (const file of loadFamily(dir))
+      for (const c of file.cases)
+        it(`${dir}/${c.name} [${file.rules.join(",")}]`, () => {
+          expect(decideRelay(c.input.event, c.input.context)).toBe(c.expected);
+        });
+});
+
+// M7: the portal-state hint vectors (PORTAL-STATE-*): never routing truth, with a
+// defined neutral default for absent/null/tampered content.
+describe("AMSS PORTAL-STATE-* hint conformance", () => {
+  for (const file of loadFamily("portal-state"))
+    for (const c of file.cases)
+      it(`${c.name} [${file.rules.join(",")}]`, () => {
+        expect(interpretPortalState(c.input)).toEqual(c.expected);
       });
 });

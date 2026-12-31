@@ -32,6 +32,7 @@ export * from "./metrics.js";
 export * from "./operator-config.js";
 export * from "./membership.js";
 export * from "./provisioning.js";
+export * from "./consumer-semantics.js";
 export * from "./control-room.js";
 export * from "./card.js";
 export * from "./media-failure.js";
