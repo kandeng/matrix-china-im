@@ -21,6 +21,12 @@ import {
   DEFAULT_PORTAL_CONFIG,
   type PortalConfig,
 } from "../provisioning.js";
+import {
+  MembershipReconciler,
+  DEFAULT_REINVITE_CONFIG,
+  type ReinviteConfig,
+  type ReinviteAlert,
+} from "../membership.js";
 import { DEFAULT_MEDIA_CONFIG, type MediaConfig } from "../media.js";
 import { DEFAULT_OUTBOX_CONFIG, type OutboxConfig } from "../outbox.js";
 import { computeHealth, type AdapterHealthInput, type HealthReport } from "../health.js";
@@ -70,6 +76,8 @@ export interface BridgeRuntimeDeps {
   metricsEnabled?: boolean | undefined;
   /** G.3/I.11 control-room wiring (M6). When absent, no control room is honored. */
   controlRoom?: ControlRoomRuntimeConfig | undefined;
+  /** G.1 step-4a re-invite policy (M7). Defaults to {@link DEFAULT_REINVITE_CONFIG}. */
+  reinvite?: ReinviteConfig | undefined;
   /** I.1 stall threshold for `/health` (default 60_000 ms). */
   healthStallThresholdMs?: number | undefined;
   /** I.2 Synapse-reachability probe for `/health` (default: connected). */
@@ -97,6 +105,10 @@ export class BridgeRuntime {
   private readonly now: () => number;
   private readonly log: ((message: string) => void) | undefined;
   private readonly controlRoomConfig: ControlRoomRuntimeConfig | undefined;
+  /** G.1 step-4a membership reconciler (M7). */
+  private readonly reconciler: MembershipReconciler;
+  /** Latched step-4a alerts (capped operators / banned members), bounded. */
+  private readonly reinviteAlerts: ReinviteAlert[] = [];
   private readonly stallThresholdMs: number;
   private readonly synapseConnected: () => boolean;
   private readonly ffmpegPresent: () => boolean;
@@ -114,6 +126,10 @@ export class BridgeRuntime {
     this.portalCfg = deps.portalConfig ?? DEFAULT_PORTAL_CONFIG;
     this.log = deps.log;
     this.controlRoomConfig = deps.controlRoom;
+    this.reconciler = new MembershipReconciler(
+      deps.reinvite ?? DEFAULT_REINVITE_CONFIG,
+      now,
+    );
     this.stallThresholdMs = deps.healthStallThresholdMs ?? 60_000;
     this.synapseConnected = deps.synapseConnected ?? (() => true);
     this.ffmpegPresent = deps.ffmpegPresent ?? (() => true);
@@ -129,6 +145,8 @@ export class BridgeRuntime {
       mediaConfig: deps.mediaConfig ?? DEFAULT_MEDIA_CONFIG,
       now,
       metrics: this.metrics,
+      reconciler: this.reconciler,
+      onReinviteAlert: (alert) => this.onReinviteAlert(alert),
     });
     this.dispatcher = new OutboundDispatcher(
       deps.store,
@@ -192,6 +210,28 @@ export class BridgeRuntime {
     this.metrics?.setConnected(status.connected);
     if (this.lastConnected === true && !status.connected) this.metrics?.disconnect();
     this.lastConnected = status.connected;
+  }
+
+  /**
+   * G.1 step 4a: surface a capped/banned re-invite alert. Kept in a bounded list
+   * (for `/health`/`!status`), written to the structured log (I.3: ids, never
+   * secrets), and broadcast into the control room as an `m.notice` (NOTICE-1) so
+   * an operator sees the invite was withheld instead of it silently looping.
+   */
+  private onReinviteAlert(alert: ReinviteAlert): void {
+    this.reinviteAlerts.push(alert);
+    if (this.reinviteAlerts.length > 100) {
+      this.reinviteAlerts.splice(0, this.reinviteAlerts.length - 100);
+    }
+    this.log?.(
+      `membership alert kind=${alert.kind} room=${alert.roomId} user=${alert.userId}`,
+    );
+    this.controlRoom?.broadcastNotice(alert.detail);
+  }
+
+  /** The latched G.1 step-4a membership alerts (capped operators / banned members). */
+  membershipAlerts(): readonly ReinviteAlert[] {
+    return [...this.reinviteAlerts];
   }
 
   /**

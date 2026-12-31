@@ -34,6 +34,7 @@ import {
   commitGhost,
   type PortalConfig,
 } from "../provisioning.js";
+import type { MembershipReconciler, ReinviteAlert } from "../membership.js";
 import {
   sniffMimeType,
   buildMediaInfo,
@@ -67,6 +68,10 @@ export interface InboundPipelineDeps {
   now?: () => number;
   /** Optional I.6 metrics facade (message-in / dedup-drop / media-failure). */
   metrics?: BridgeMetrics | undefined;
+  /** G.1 step 4a membership reconciler (M7). When absent, no re-invite healing. */
+  reconciler?: MembershipReconciler | undefined;
+  /** Sink for step-4a alerts (capped operator / banned member). */
+  onReinviteAlert?: ((alert: ReinviteAlert) => void) | undefined;
 }
 
 /**
@@ -82,6 +87,8 @@ export class InboundPipeline {
   private readonly mediaCfg: MediaConfig;
   private readonly now: () => number;
   private readonly metrics: BridgeMetrics | undefined;
+  private readonly reconciler: MembershipReconciler | undefined;
+  private readonly onReinviteAlert: ((alert: ReinviteAlert) => void) | undefined;
 
   constructor(deps: InboundPipelineDeps) {
     this.client = deps.client;
@@ -91,6 +98,8 @@ export class InboundPipeline {
     this.mediaCfg = deps.mediaConfig ?? DEFAULT_MEDIA_CONFIG;
     this.now = deps.now ?? (() => Date.now());
     this.metrics = deps.metrics;
+    this.reconciler = deps.reconciler;
+    this.onReinviteAlert = deps.onReinviteAlert;
   }
 
   /** Process one inbound message end-to-end. */
@@ -103,7 +112,10 @@ export class InboundPipeline {
     }
     this.metrics?.messageIn();
 
-    const roomId = await this.ensurePortal(msg, now);
+    const { roomId, created } = await this.ensurePortal(msg, now);
+    // G.1 step 4a: heal membership drift on an existing portal. The creating
+    // inbound is skipped — portal creation already applied the E.2 invite list.
+    if (!created) await this.reconcileMembership(roomId);
     const ghost = await this.ensureGhost(msg, roomId, now);
 
     const replyTo = this.resolveReply(msg);
@@ -146,9 +158,12 @@ export class InboundPipeline {
   }
 
   /** ID-2: find or create the portal room; commit the bijection. */
-  private async ensurePortal(msg: InboundMessage, now: number): Promise<string> {
+  private async ensurePortal(
+    msg: InboundMessage,
+    now: number,
+  ): Promise<{ roomId: string; created: boolean }> {
     const existing = this.store.getPortalByRemote(msg.platform, msg.remoteConversationId);
-    if (existing) return existing.matrixRoomId;
+    if (existing) return { roomId: existing.matrixRoomId, created: false };
     const req = buildPortalCreationRequest(
       {
         platform: msg.platform,
@@ -159,13 +174,33 @@ export class InboundPipeline {
       this.portalCfg,
     );
     const roomId = await this.client.createRoom(req);
-    const { row } = commitPortal(this.store, {
+    const { row, created } = commitPortal(this.store, {
       platform: msg.platform,
       remoteConversationId: msg.remoteConversationId,
       matrixRoomId: roomId,
       createdAt: now,
     });
-    return row.matrixRoomId;
+    return { roomId: row.matrixRoomId, created };
+  }
+
+  /**
+   * G.1 step 4a: reconcile the portal's desired membership (`autoInviteUsers`)
+   * against its current joined/invited set and re-invite whoever is missing. The
+   * pure {@link MembershipReconciler} decides *who* (uncapped DSH-Movie bot,
+   * capped operators, never a banned member); this executes the `getMembers` /
+   * idempotent `invite` calls and forwards any alerts. A no-op when no reconciler
+   * is wired or the roster is empty.
+   */
+  private async reconcileMembership(roomId: string): Promise<void> {
+    if (!this.reconciler) return;
+    const desired = Object.keys(this.portalCfg.autoInviteUsers);
+    if (desired.length === 0) return;
+    const current = await this.client.getMembers(roomId);
+    const { invite, alerts } = this.reconciler.plan(roomId, desired, current);
+    for (const userId of invite) {
+      await this.client.invite(roomId, userId);
+    }
+    for (const alert of alerts) this.onReinviteAlert?.(alert);
   }
 
   /** ID-1: provision (once) the ghost for the remote sender; return its MXID. */

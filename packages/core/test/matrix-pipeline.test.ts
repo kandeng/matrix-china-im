@@ -6,6 +6,7 @@ import {
 } from "../src/matrix/pipeline.js";
 import { FakeMatrixClient } from "../src/matrix/client.js";
 import { OutboundDispatcher } from "../src/matrix/outbound.js";
+import { MembershipReconciler } from "../src/membership.js";
 import type { MatrixEvent } from "../src/matrix/appservice.js";
 import { Deduper } from "../src/dedup.js";
 import { MemoryMappingStore } from "../src/memory-store.js";
@@ -279,6 +280,83 @@ describe("MatrixToRemoteHandler (Matrix -> remote)", () => {
     await handler.settle();
     await dispatcher.drain();
     expect(adapter.sent).toHaveLength(0);
+  });
+});
+
+describe("InboundPipeline G.1 step-4a membership reconciliation (M7)", () => {
+  const BOT = "@dsh-movie-bot:localhost";
+
+  /** A pipeline whose portal desires the DSH-Movie bot, with a live reconciler. */
+  function makeReconcilePipeline() {
+    const store = new MemoryMappingStore();
+    const client = new FakeMatrixClient().withRoomId("!p:localhost");
+    const dedup = new Deduper(store);
+    const portalConfig: PortalConfig = {
+      ...PORTAL_CFG,
+      autoInviteUsers: { [BOT]: 50 },
+    };
+    const reconciler = new MembershipReconciler(
+      { enabled: true, maxAttempts: 3, cooldownMs: 0, serviceAccounts: [BOT] },
+      () => 1000,
+    );
+    const pipeline = new InboundPipeline({
+      client,
+      store,
+      dedup,
+      portalConfig,
+      reconciler,
+      now: () => 1000,
+    });
+    return { store, client, pipeline };
+  }
+
+  it("does NOT reconcile on the creating inbound (E.2 already invited the roster)", async () => {
+    const { client, pipeline } = makeReconcilePipeline();
+    await pipeline.handle(inbound({ remoteMessageId: "m1" }));
+    // No getMembers on the create path.
+    expect(client.calls().some((c) => c.kind === "getMembers")).toBe(false);
+  });
+
+  it("re-invites the missing DSH-Movie bot on a later inbound for the same portal", async () => {
+    const { client, pipeline } = makeReconcilePipeline();
+    await pipeline.handle(inbound({ remoteMessageId: "m1" }));
+    // The bot left / never joined: seed an empty member list for the portal.
+    client.withMembers("!p:localhost", []);
+    await pipeline.handle(inbound({ remoteMessageId: "m2", text: "again" }));
+
+    expect(client.calls().some((c) => c.kind === "getMembers")).toBe(true);
+    const botInvite = client
+      .calls()
+      .find((c) => c.kind === "invite" && c.userId === BOT);
+    expect(botInvite).toBeDefined();
+  });
+
+  it("does not re-invite a bot that is already joined", async () => {
+    const { client, pipeline } = makeReconcilePipeline();
+    await pipeline.handle(inbound({ remoteMessageId: "m1" }));
+    client.withMembers("!p:localhost", [{ userId: BOT, membership: "join" }]);
+    await pipeline.handle(inbound({ remoteMessageId: "m2", text: "again" }));
+
+    expect(client.calls().some((c) => c.kind === "getMembers")).toBe(true);
+    expect(
+      client.calls().some((c) => c.kind === "invite" && c.userId === BOT),
+    ).toBe(false);
+  });
+
+  it("is a no-op when the roster is empty (existing portals keep their old behavior)", async () => {
+    const store = new MemoryMappingStore();
+    const client = new FakeMatrixClient().withRoomId("!p:localhost");
+    const pipeline = new InboundPipeline({
+      client,
+      store,
+      dedup: new Deduper(store),
+      portalConfig: PORTAL_CFG, // autoInviteUsers: {}
+      reconciler: new MembershipReconciler(),
+      now: () => 1000,
+    });
+    await pipeline.handle(inbound({ remoteMessageId: "m1" }));
+    await pipeline.handle(inbound({ remoteMessageId: "m2", text: "again" }));
+    expect(client.calls().some((c) => c.kind === "getMembers")).toBe(false);
   });
 });
 

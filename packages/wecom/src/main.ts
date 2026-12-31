@@ -22,6 +22,7 @@ import {
   createBridgeRegistry,
   createBridgeRuntime,
   loadOperatorConfigFromEnv,
+  loadMembershipConfigFromEnv,
   AppserviceMatrixClient,
   BridgeRuntime,
   DEFAULT_PORTAL_CONFIG,
@@ -36,6 +37,7 @@ import {
   type NoticeEvent,
   type Platform,
   type PortalConfig,
+  type ReinviteConfig,
   type RemoteAdapter,
   type RegistrationFields,
 } from "@matrix-china-im/core";
@@ -129,6 +131,8 @@ export interface WecomRuntimeOptions {
   healthStallThresholdMs?: number | undefined;
   /** G.3/I.11 control-room wiring (M6). */
   controlRoom?: ControlRoomRuntimeConfig | undefined;
+  /** G.1 step-4a re-invite policy (M7). */
+  reinvite?: ReinviteConfig | undefined;
 }
 
 /**
@@ -154,6 +158,7 @@ export function createWecomRuntime(opts: WecomRuntimeOptions): BridgeRuntime {
     metricsEnabled: opts.metricsEnabled,
     healthStallThresholdMs: opts.healthStallThresholdMs,
     controlRoom: opts.controlRoom,
+    reinvite: opts.reinvite,
   });
 }
 
@@ -198,6 +203,7 @@ async function serve(opts: BootArgs): Promise<void> {
   const reg = loadRegistration(opts.registrationPath);
   const config = loadWecomConfigFromEnv();
   const operator = loadOperatorConfigFromEnv();
+  const membership = loadMembershipConfigFromEnv();
   const store = openStore(opts.storePath);
   const adapter = createWecomAdapter(config);
   const botUserId = asBotMxid(ADAPTER.platform, opts.homeserver);
@@ -218,6 +224,11 @@ async function serve(opts: BootArgs): Promise<void> {
     store,
     registration: reg,
     homeserver: opts.homeserver,
+    portalConfig: {
+      ...wecomPortalConfig(opts.homeserver),
+      autoInviteUsers: membership.autoInviteUsers,
+    },
+    reinvite: membership.reinvite,
     log: (m) => logger.info(m),
     metrics,
     metricsEnabled: operator.metricsPrometheusEnabled,

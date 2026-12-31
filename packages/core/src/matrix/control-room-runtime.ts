@@ -92,6 +92,30 @@ export class ControlRoomDispatcher implements ControlRoomSink {
     await Promise.all([...this.inflight]);
   }
 
+  /**
+   * Post an `m.notice` into every control room as the AS bot (NOTICE-1). Used for
+   * bridge-initiated operator alerts — e.g. a G.1 step-4a capped/banned re-invite
+   * (M7) — not just command feedback. Fire-and-tracked like {@link submit}; a
+   * no-op when no control room is configured or provisioned.
+   */
+  broadcastNotice(body: string): void {
+    if (this.roomIds.length === 0) return;
+    const rooms = [...this.roomIds];
+    const task = (async () => {
+      for (const roomId of rooms) {
+        await this.deps.client.sendEvent(
+          roomId,
+          this.deps.botUserId,
+          "m.room.message",
+          { msgtype: "m.notice", body },
+        );
+      }
+    })()
+      .catch((err) => this.deps.log?.(`control-room broadcast error: ${String(err)}`))
+      .finally(() => this.inflight.delete(task));
+    this.inflight.add(task);
+  }
+
   /** The authz config actually applied (configured ids + any provisioned room). */
   private effectiveAuthz(): ControlRoomAuthz {
     return { ...this.deps.authz, controlRoomIds: this.roomIds };
