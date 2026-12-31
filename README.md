@@ -25,6 +25,29 @@ that mirror IM conversations bidirectionally into Synapse rooms.
   (**off by default**), lab/test only, dedicated disposable accounts. It is **never**
   production-ready in v1 regardless of test results. See [`SECURITY.md`](SECURITY.md).
 
+## Status
+
+**M8 complete - all offline gates green** (`pnpm -r typecheck/build/test`,
+`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, and
+both CI check runs). The bridges are marked **IMPLEMENTED** at the code/verifier
+level:
+
+| Bridge | State | Notes |
+|---|---|---|
+| DingTalk | **IMPLEMENTED - production-ready** | Official Stream API; conformance + load/reconnect verifiers green. |
+| WeCom | **IMPLEMENTED - production-ready** | Official API; conformance + load/reconnect verifiers green. |
+| personal WeChat | **IMPLEMENTED - EXPERIMENTAL (gated)** | Unofficial protocol; behind `ALLOW_PERSONAL_WECHAT` (off). **Never production-ready in v1.** |
+
+**Live smoke is pending the operator manual phase.** M8 acceptance is offline-only;
+the live systemd + Synapse verification (reconnect pull, oversized-media reject,
+duplicate/echo burst, control room, `/health`+`/metrics`, backup/restore drill) is
+run by the operator against a live account using the checklists in
+[`docs/smoke/`](docs/smoke/) before any publication.
+
+> **Publication deferred.** The `matrix.org` ecosystem listing
+> (`https://matrix.org/ecosystem/bridges/`) is **NOT** submitted - it is deferred
+> until the operator's thorough manual testing passes.
+
 ## Non-goals (v1)
 
 - No **multi-account** personal-WeChat in a single process (1 process = 1 account).
@@ -71,7 +94,9 @@ cargo fetch --locked                # Rust workspace
 ```
 
 Per-bridge install/quickstart (registration generation, `homeserver.yaml` wiring,
-systemd/docker, first-run login) is documented under [`docs/`](docs/) - completed at M8.1.
+systemd, first-run login) is documented under [`docs/`](docs/) - see
+[`docs/deployment-ops.md`](docs/deployment-ops.md) and [`docs/smoke/`](docs/smoke/)
+(complete at M8; container images deferred).
 
 ## Development & verification
 

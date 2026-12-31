@@ -5,6 +5,48 @@ Format: Keep a Changelog. Versioning: SemVer (see docs/DESIGN.md K.1).
 
 ## [Unreleased]
 ### Added
+- M8 Deployment, hardening, acceptance (DESIGN.md Part I / M8). **systemd is the only
+  supported deployment path** in v1; container images are deferred. Acceptance is
+  **offline gates only** (CI green) - the live systemd/Synapse smoke is an operator
+  **manual phase** guided by the completed `docs/smoke/` checklists. **No new
+  dependencies** (TS core stays dep-free; `Cargo.lock`/`pnpm-lock.yaml` unchanged).
+  - Batch A: systemd hardening - NEW `packages/core/src/pid-file.ts` (write
+    `$XDG_RUNTIME_DIR/matrix-china/<bridge>.pid` at boot, remove on graceful exit,
+    stale-takeover) wired into the wecom + dingtalk boots; Rust PID-file write/remove
+    parity in `crates/wechat-bridge/src/main.rs`; `deploy/scripts/stop.sh` rewritten per
+    I.5 (PID-file primary identity anchor with `/proc/<pid>/cmdline` + owner re-verify
+    as a PID-reuse guard, identity-gated port-sweep fallback, foreign-holder refusal,
+    SIGTERM->`STOP_GRACE_SEC`->SIGKILL ladder, `--dry-run`); units gain
+    `ExecStartPre=check-deps.sh` (I.4), `StartLimitIntervalSec=60` (I.2), and
+    `RuntimeDirectory=matrix-china` (0700) for the PID dir.
+  - Batch B: reconnect-without-corruption verifier - NEW shared golden fixture family
+    `packages/core/test/fixtures/reconnect/basic.json` (DEDUP-1/H.4/D.3.1) asserted
+    **identically** by the TS core (`conformance.test.ts`, MemoryMappingStore) and the
+    Rust core (`tests/conformance.rs`, SqliteMappingStore): exactly-once relay, no
+    portal duplication, preserved outbox FIFO. Plus a TS runtime verifier
+    (`reconnect-integrity.test.ts`: a durable SqliteMappingStore closed + reopened
+    across a simulated restart) and a Rust `tests/persist.rs` scenario (catch-up cursor
+    survival + custody-journal replay-safety).
+  - Batch C: duplicate/echo suppression under load - NEW `packages/core/test/load-dedup.test.ts`
+    (~2000 inbound burst across a reconnect boundary + replayed txn batches + a
+    1500-event echo storm + DEDUP-5 bounded prune + DEDUP-3 txnId LRU bound) and the
+    Rust `tests/load_dedup.rs` mirror asserting byte-for-byte counter parity
+    (1005 relayed / 1000 dropped / `matrix_china_dedup_dropped_total`=1000 /
+    `messages_total{direction="in"}`=1005).
+  - Batch D: ops docs - `docs/deployment-ops.md` completed (install runbook for user
+    units + `enable-linger`, exact system-service conversion, I.3 secrets/permissions,
+    I.4 FFmpeg, I.5 safe stop, I.7 backup/restore/upgrade incl. the WeChat SQLCipher
+    device-binding caveat, I.8 journald rotation, I.9 single-host loopback +
+    Docker-deferred note, full Synapse `homeserver.yaml` wiring + namespace table, and
+    the personal-WeChat opt-in procedure); `docs/smoke/{README,smoke-wechat,smoke-wecom,smoke-dingtalk}.md`
+    completed as the operator manual-phase checklists; `docs/extending.md` completed;
+    `docs/README.md` status table refreshed; `deploy/docker-compose.yml` honest
+    images-deferred header note.
+  - Batch E: this CHANGELOG entry + the README "Status" section marking the bridges
+    IMPLEMENTED (gates green) + the final full offline acceptance gate.
+  - **DEFERRED:** the M8.1 `matrix.org` ecosystem-listing publication
+    (`https://matrix.org/ecosystem/bridges/`) is **NOT** done - it is deferred pending
+    the operator's thorough manual testing. No external posting of any kind.
 - M6 Operator control & observability (DESIGN.md Part L / Part I.1, I.6, I.11). All
   three bridges (WeChat=Rust :9001, WeCom=TS :9002, DingTalk=TS :9003) now serve
   `GET /health` (I.1 shape; the report's own `httpStatus` drives the 200/503 code) and
