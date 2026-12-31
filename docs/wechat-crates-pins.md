@@ -1,6 +1,9 @@
 # agent-wechat crate pins & upgrade procedure
 
-> **Status: M5 COMPLETE (Appservice wiring x3 against local Synapse landed).** Two of the
+> **Status: M6 COMPLETE (Operator control & observability landed).** M5 landed the
+> Appservice wiring x3 against local Synapse; M6 adds `/health` + opt-in `/metrics`,
+> the I.11 control-room authz surface, and the store/client power-level extensions -
+> with **no new crate dependencies** (see M6.0 below). Two of the
 > design's crate premises were found **broken** during M4 version resolution, forcing the
 > design-sanctioned fallbacks (DESIGN.md E.1 and D.3.1); M5 then **adopted `matrix-sdk`** as
 > the live-client backbone (see M5.0 below), reversing the M4 "not adopted" call now that a
@@ -66,6 +69,28 @@
   `OutboundWire` codec in `packages/core/src/matrix/pipeline.ts` now preserves bytes
   end-to-end (encode at enqueue, decode at the adapter sender).
 
+## M6.0 metrics-serializer disposition (hand-rolled, zero-dep)
+- **The `prometheus` crate was NOT adopted.** DESIGN.md I.6 Tier-2 needs only the
+  Prometheus **text exposition format** (`text/plain; version=0.0.4; charset=utf-8`)
+  served from `GET /metrics` on the EXISTING loopback axum listener - no new port,
+  no registry macros, no histogram/summary machinery. Pulling in `prometheus`
+  (~a dozen transitive crates) for a flat counter/gauge catalog was judged
+  disproportionate, and - decisively - it would break **TS↔Rust byte-parity**: the
+  pure TS core (`packages/core/src/metrics.ts`) is dependency-free and cannot use
+  `prom-client`, so the two languages would serialize differently.
+  -> **Disposition:** a **hand-rolled, dependency-free** registry + serializer in
+  `crates/wechat-bridge/src/core/metrics.rs`, byte-mirroring the TS core and pinned
+  by **shared conformance fixtures** (`packages/core/test/fixtures/metrics/*.json`,
+  asserted by both `tests/conformance.rs` and the vitest suite). Determinism rules
+  both languages honor: metrics in **definition order**; samples sorted by their
+  **rendered label string**; label names sorted **alphabetically**; integers without
+  a fractional part. M6 added **zero** new crate dependencies (`Cargo.lock` unchanged).
+- **Control-room / health / operator-config parity** is likewise hand-rolled in the
+  Rust `core` (`control_room.rs`, `health.rs`, `operator_config.rs`, `provisioning.rs`,
+  `registration.rs` alias namespace) mirroring the TS core, so the wechat-bridge
+  resolves the identical operator posture (`CONTROL_ROOM_*`,
+  `METRICS_PROMETHEUS_ENABLED`, `HEALTH_STALL_THRESHOLD_MS`) as wecom/dingtalk.
+
 ## Pins
 ### Resolved & in use (M4 Batches A–E + M5 Batch A: core parity + persistence + matrix layer + backend + adapter/boot + live matrix-sdk client)
 | Crate | Version | Role | Notes |
@@ -94,6 +119,7 @@
 | `anyhow` / `tracing` | `1` / `0.1` | E | **NOT adopted** — `thiserror` typed errors + `eprintln!` boot diagnostics keep the dep tree light. |
 | `wechat-hub` | UNPUBLISHED | D | **NOT viable** — source not public; `WechatBackend` port + synthetic `FakeWechatBackend` instead (`adapter/backend.rs`, `adapter/fake_backend.rs`). |
 | `wechat-protocol`/`-media`/`-platform`/`-profile`/`-calls` | `4.18.0` | D | **NOT adopted** — only needed if the optional loopback-HTTP daemon path is exercised for real-world use (gated off). |
+| `prometheus` | `0.13` | **M6** | **NOT adopted** — hand-rolled zero-dep text serializer (`core/metrics.rs`) byte-mirrors the dep-free TS core + shared conformance fixtures; preserves TS↔Rust parity and adds no transitive crates. See M6.0 above. |
 
 > Batch E assembled the full inbound adapter (`adapter/pipeline.rs`: dedup → policy →
 > GA admission → media/F.3 → portal+ghost → emit), the bridge-local policy gate

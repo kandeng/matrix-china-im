@@ -5,6 +5,46 @@ Format: Keep a Changelog. Versioning: SemVer (see docs/DESIGN.md K.1).
 
 ## [Unreleased]
 ### Added
+- M6 Operator control & observability (DESIGN.md Part L / Part I.1, I.6, I.11). All
+  three bridges (WeChat=Rust :9001, WeCom=TS :9002, DingTalk=TS :9003) now serve
+  `GET /health` (I.1 shape; the report's own `httpStatus` drives the 200/503 code) and
+  opt-in `GET /metrics` (I.6 Tier-2 Prometheus text) on their **existing loopback
+  listeners** - no new port. Control-room `!`-commands (`!status`, `!list-portals`,
+  `!retry-failed`, `!<platform> login`, `!help`) are honored **only** behind the full
+  I.11 two-layer authz (power-level gate + `CONTROL_ROOM_ADMINS` MXID allowlist +
+  `CONTROL_ROOM_IDS`-only), rejecting/logging/alerting unauthorized attempts as an
+  `m.notice` + `matrix_china_control_room_unauthorized_total`. Structured logs carry
+  remote+Matrix ids with secrets redacted (I.3). Destructive PL-100 commands are a
+  documented extension point, NOT built; the WeChat QR login stays gated behind
+  `allow_personal_wechat` (off) with an honest gated posture. **No new dependencies**
+  (TS core stays dep-free; `Cargo.lock` unchanged).
+  - Batch A: TS pure core - `control-room.ts` I.11 authz (`authorizeControlCommand`,
+    reject/security notice renderer), the dep-free `metrics.ts` registry + Prometheus
+    text serializer (I.6 catalog + shared conformance fixtures), the control-room
+    provisioning builder (`provisioning.ts`), the registration **alias** namespace
+    reservation, and the `MappingStore` extensions (`listPortals`, `outboxRequeueFailed`)
+    + the `MatrixClient` power-level read.
+  - Batch B: TS runtime wiring - `appservice.ts` routes `/health` + `/metrics` and
+    dispatches control-room events; NEW `control-room-runtime.ts` `ControlRoomDispatcher`;
+    `runtime.ts` populates live adapter health + increments metrics + emits Tier-1
+    structured-log counters; shared `operator-config.ts` env loader; wecom/dingtalk boots
+    wire the M6 config + login handler.
+  - Batch C: Rust wechat-bridge parity - NEW `core/metrics.rs` (byte-parity serializer),
+    `core/operator_config.rs`, expanded `control_room.rs` / `registration.rs` alias
+    namespace / `provisioning.rs`, `matrix/client.rs` power levels,
+    `persist/store.rs`+`sqlite.rs` `outbox_requeue_failed`, `matrix/receiver.rs`
+    control-room routing + `GET /health`/`/metrics`, and `main.rs` operator wiring
+    (WeChat QR gated OFF).
+  - Batch D: reversible live-Synapse smoke extended with the M6 assertions - control-room
+    alias namespace reserved + pairwise disjoint across all three registrations, live
+    control-room provisioning (canonical alias resolves, AS bot PL 100, admin raised to
+    >= `minPlWrite`, invite-only, guest_access forbidden), and `GET /metrics` (Prometheus
+    text with `matrix_china_` series). Live run vs the production Synapse at
+    `127.0.0.1:8008`: **79 passed / 0 failed / 0 skipped**; teardown restores
+    `homeserver.yaml` byte-for-byte (reversible).
+  - Batch E: docs (`deployment-ops.md` control-room/`/health`/`/metrics`/scrape/log
+    sections, `wechat-crates-pins.md` metrics-serializer disposition), env templates,
+    harness README, and the final full offline gate.
 - M5 Appservice wiring x3 against local Synapse (DESIGN.md Part L). Registers all three
   appservices (WeChat=Rust :9001, WeCom=TS :9002, DingTalk=TS :9003) against a real
   Synapse and proves the full acceptance set: transactions arrive + `txnId` dedup,

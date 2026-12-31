@@ -1,8 +1,8 @@
-# M5 live-smoke harness
+# M5/M6 live-smoke harness
 
 A **reversible** acceptance harness that registers all three matrix-china-im
-appservices against a real Synapse and drives the DESIGN.md Part L / M5
-acceptance set end-to-end, then restores production state byte-for-byte.
+appservices against a real Synapse and drives the DESIGN.md Part L / M5 + M6
+acceptance sets end-to-end, then restores production state byte-for-byte.
 
 This is the **manual / gated** live smoke required by DESIGN.md M.4. It is
 **NOT** part of default CI — CI stays offline + deterministic. Run it locally,
@@ -87,7 +87,25 @@ transport.
 - **M.3 cross-bridge**: disjoint namespaces, AS-token isolation, per-bridge txn
   routing, platform-scoped dedup, independent restart.
 
-Last full run: **64 passed / 0 failed / 0 skipped**.
+## What the smoke asserts (M6 acceptance set)
+
+- **Control-room alias namespace** (I.11): each generated
+  `registration-{wechat,wecom,dingtalk}.yaml` reserves the exclusive
+  `#matrix-china-<label>-control.*` alias namespace, and the three namespaces are
+  pairwise disjoint (`aliasNamespacesAreDisjoint`) - the reservation is what makes
+  Synapse deliver an operator's `!`-command to the AS.
+- **Control-room provisioning**: `buildControlRoomCreationRequest` creates a live
+  control room with the canonical alias (`#matrix-china-wecom-control:localhost`
+  resolves to it), AS-bot PL **100**, the operator admin raised to **>= minPlWrite**
+  (50), `join_rules=invite`, `guest_access=forbidden`, and the platform room name.
+  Requires an admin token (else SKIPPED, not failed).
+- **`GET /health` (I.1)**: served on the loopback listener; the report's own
+  `httpStatus` drives the 200/503 code.
+- **`GET /metrics` (I.6 Tier-2)**: 200 with Prometheus content-type
+  (`text/plain; version=0.0.4`) exposing the `matrix_china_` catalog with the
+  `platform="wechat"` label (Prometheus enabled by default).
+
+Last full run: **79 passed / 0 failed / 0 skipped** (64 M5 + 15 M6).
 
 ## Cleanup semantics
 
@@ -103,9 +121,9 @@ token is available it prints the residual room / user ids for manual removal.
 | `m5-setup.sh` | build, generate registrations (0600), back up + edit `homeserver.yaml`, restart Synapse |
 | `m5-smoke.sh` | start the Rust bridge on :9001, run `smoke.ts`, always kill the bridge |
 | `m5-teardown.sh` | stop bridges, admin cleanup, restore `homeserver.yaml`, remove registrations + `state/` |
-| `smoke.ts` | the live acceptance driver (Node 24 type-stripping, `// @ts-nocheck`) |
+| `smoke.ts` | the live acceptance driver (Node 24 type-stripping, `// @ts-nocheck`) - M5 + M6 sets |
 | `cleanup.ts` | admin-API cleanup of test rooms/users (ghosts kept active) |
-| `lib/synapse.ts` | Synapse admin + client helpers |
+| `lib/synapse.ts` | Synapse admin + client helpers (incl. `bridgeMetrics`, `directoryRoom`) |
 | `lib/fakes.ts` | offline fake WeCom / DingTalk transports (media upload tracking, PNG fixtures) |
 | `.admin-token` | **gitignored** admin token (or use `SYNAPSE_ADMIN_TOKEN`) |
 | `state/` | **gitignored** runtime state (bridge state dir, logs, run records) |
