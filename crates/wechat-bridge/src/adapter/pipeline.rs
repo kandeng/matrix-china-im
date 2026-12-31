@@ -30,6 +30,7 @@ use crate::core::media::{
 use crate::core::media_failure::{
     resolve_media_failure, AttachmentInjection, MediaDirection, MediaFailureInput, ResolvedEvent,
 };
+use crate::core::membership::{MembershipReconciler, ReinviteConfig, DEFAULT_REINVITE_CONFIG};
 use crate::core::provisioning::{
     build_ghost_provisioning, build_portal_creation_request, commit_ghost, commit_portal,
     default_portal_config, CommitGhostParams, CommitPortalParams, GhostProfile, PortalConfig,
@@ -70,6 +71,9 @@ pub struct AdapterConfig {
     pub group_mode: GroupMode,
     pub policy: PolicyConfig,
     pub portal: PortalConfig,
+    /// G.1 step-4a re-invite policy (Part N `reinvite_*`). The desired roster is
+    /// `portal.auto_invite_users`; the service-account subset is re-invited uncapped.
+    pub reinvite: ReinviteConfig,
     pub prefix: PrefixConfig,
     pub media: MediaConfig,
     pub timestamps: TimestampConfig,
@@ -85,6 +89,7 @@ impl Default for AdapterConfig {
             group_mode: GroupMode::All,
             policy: PolicyConfig::default(),
             portal: default_portal_config(),
+            reinvite: DEFAULT_REINVITE_CONFIG.clone(),
             prefix: PrefixConfig {
                 sender_prefix: true,
                 platform_lacks_attribution: false,
@@ -191,6 +196,10 @@ pub struct InboundReport {
     pub media_failures: i64,
     pub portals_created: usize,
     pub ghosts_created: usize,
+    /// G.1 step-4a: members (re-)invited while reconciling an existing portal.
+    pub members_reinvited: usize,
+    /// G.1 step-4a: capped-operator / banned-member alerts raised this pass.
+    pub membership_alerts: usize,
     pub qr_surfaced: usize,
     pub qr_deleted: usize,
     pub status_changes: usize,
@@ -217,6 +226,8 @@ pub struct WechatAdapter {
     matrix: Arc<dyn MatrixClient>,
     store: Box<dyn MappingStore + Send>,
     qr: QrLoginStore,
+    /// G.1 step-4a membership reconciler (holds attempt/alert bookkeeping).
+    reconciler: MembershipReconciler,
 }
 
 impl WechatAdapter {
@@ -228,12 +239,14 @@ impl WechatAdapter {
         store: Box<dyn MappingStore + Send>,
     ) -> Self {
         let qr = QrLoginStore::new(cfg.state_dir.join("qr-login.png"));
+        let reconciler = MembershipReconciler::new(cfg.reinvite.clone());
         Self {
             cfg,
             backend,
             matrix,
             store,
             qr,
+            reconciler,
         }
     }
 
@@ -303,7 +316,12 @@ impl WechatAdapter {
         // New, admitted inbound: mark it seen so a replay is deduped (DEDUP-1).
         deduper.mark_inbound(self.cfg.platform, &msg.remote_message_id, now_ms)?;
 
-        let room_id = self.ensure_portal(&msg, now_ms, report).await?;
+        let (room_id, created) = self.ensure_portal(&msg, now_ms, report).await?;
+        // G.1 step 4a: reconcile membership only for an EXISTING portal (a fresh
+        // room already carries the E.2 invite list; re-inviting would be a no-op).
+        if !created {
+            self.reconcile_membership(&room_id, now_ms, report).await?;
+        }
         let ghost_mxid = self.ensure_ghost(&msg, now_ms, report).await?;
         let plan = self.build_emit_plan(&msg, &ghost_mxid).await?;
         report.media_failures += plan.media_failures;
@@ -336,17 +354,18 @@ impl WechatAdapter {
     }
 
     /// ID-2: get-or-create the portal room for the conversation (first-writer-wins).
+    /// Returns `(room_id, created)` so the caller can skip step-4a on the create path.
     async fn ensure_portal(
         &self,
         msg: &InboundMessage,
         now_ms: i64,
         report: &mut InboundReport,
-    ) -> Result<String, AdapterError> {
+    ) -> Result<(String, bool), AdapterError> {
         if let Some(row) = self
             .store
             .get_portal_by_remote(self.cfg.platform, &msg.remote_conversation_id)?
         {
-            return Ok(row.matrix_room_id);
+            return Ok((row.matrix_room_id, false));
         }
         let params = PortalParams {
             platform: self.cfg.platform,
@@ -368,7 +387,39 @@ impl WechatAdapter {
         if committed.created {
             report.portals_created += 1;
         }
-        Ok(committed.row.matrix_room_id)
+        Ok((committed.row.matrix_room_id, committed.created))
+    }
+
+    /// G.1 step 4a: diff the desired roster (`portal.auto_invite_users`) against the
+    /// room's current members and re-invite whoever is missing — the DSH-Movie
+    /// service bot uncapped, human operators with a capped/cooldown backoff, and a
+    /// banned member never. Pure decision lives in [`MembershipReconciler`]; this
+    /// method only runs the `get_members` / `invite` calls against the injectable
+    /// [`MatrixClient`] and tallies the report. A no-op when the roster is empty.
+    async fn reconcile_membership(
+        &self,
+        room_id: &str,
+        now_ms: i64,
+        report: &mut InboundReport,
+    ) -> Result<(), AdapterError> {
+        let desired: Vec<String> = self
+            .cfg
+            .portal
+            .auto_invite_users
+            .iter()
+            .map(|(mxid, _)| mxid.clone())
+            .collect();
+        if desired.is_empty() {
+            return Ok(());
+        }
+        let current = self.matrix.get_members(room_id).await?;
+        let plan = self.reconciler.plan(room_id, &desired, &current, now_ms);
+        for user_id in &plan.invite {
+            self.matrix.invite(room_id, user_id).await?;
+            report.members_reinvited += 1;
+        }
+        report.membership_alerts += plan.alerts.len();
+        Ok(())
     }
 
     /// ID-1: get-or-provision the sender's ghost (identity-asserted, idempotent).
@@ -534,7 +585,7 @@ mod tests {
     use crate::adapter::backend::{BackendMedia, BackendStatusEvent, QrEvent};
     use crate::adapter::fake_backend::FakeWechatBackend;
     use crate::core::types::MediaAttachment;
-    use crate::matrix::client::{Call, FakeMatrixClient};
+    use crate::matrix::client::{Call, FakeMatrixClient, MemberState, Membership};
     use crate::persist::SqliteMappingStore;
 
     const NOW: i64 = 1_700_000_000_000;
@@ -900,5 +951,79 @@ mod tests {
             data: vec![1, 2, 3],
         };
         assert_eq!(att.data.len(), 3);
+    }
+
+    #[tokio::test]
+    async fn step_4a_reinvites_missing_dsh_bot_on_existing_portal() {
+        // Two messages for the SAME conversation: the first creates the portal
+        // (create path skips reconcile), the second hits the existing portal and
+        // runs G.1 step 4a.
+        let backend = Arc::new(FakeWechatBackend::new());
+        backend.push_event(BackendEvent::Message(raw_dm(
+            "m1",
+            Some("one"),
+            Some(NOW as f64),
+        )));
+        backend.push_event(BackendEvent::Message(raw_dm(
+            "m2",
+            Some("two"),
+            Some(NOW as f64),
+        )));
+
+        // The DSH-Movie service bot is missing from the room; an operator is present.
+        let matrix = Arc::new(
+            FakeMatrixClient::new()
+                .with_room_id("!portal:localhost")
+                .with_members(
+                    "!portal:localhost",
+                    vec![MemberState {
+                        user_id: "@alice:localhost".to_string(),
+                        membership: Membership::Join,
+                    }],
+                ),
+        );
+
+        let cfg = AdapterConfig {
+            portal: PortalConfig {
+                auto_invite_users: vec![
+                    ("@dsh-bot:localhost".to_string(), 50),
+                    ("@alice:localhost".to_string(), 50),
+                ],
+                ..default_portal_config()
+            },
+            reinvite: ReinviteConfig {
+                service_accounts: vec!["@dsh-bot:localhost".to_string()],
+                ..DEFAULT_REINVITE_CONFIG.clone()
+            },
+            ..Default::default()
+        };
+        let adapter = build(
+            cfg,
+            &backend,
+            &matrix,
+            SqliteMappingStore::in_memory().unwrap(),
+        );
+
+        let report = adapter.run_once(NOW).await.unwrap();
+        assert_eq!(report.portals_created, 1);
+        assert_eq!(report.admitted, 2);
+        // The missing service bot is re-invited on the existing-portal pass; the
+        // present operator is not.
+        assert_eq!(report.members_reinvited, 1);
+        let invites: Vec<(String, String)> = matrix
+            .calls()
+            .iter()
+            .filter_map(|c| match c {
+                Call::Invite(room, user) => Some((room.clone(), user.clone())),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            invites,
+            vec![(
+                "!portal:localhost".to_string(),
+                "@dsh-bot:localhost".to_string()
+            )]
+        );
     }
 }

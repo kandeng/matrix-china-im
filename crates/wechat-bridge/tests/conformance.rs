@@ -10,6 +10,9 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 use matrix_china_wechat::core::card::{normalize_rich_text, CardConfig, CardInput};
+use matrix_china_wechat::core::consumer_semantics::{
+    decide_relay, interpret_portal_state, ConsumerEvent, RelayContext,
+};
 use matrix_china_wechat::core::group_admission::{admit_group_message, Admission, AdmissionInput};
 use matrix_china_wechat::core::ids::derive_is_group;
 use matrix_china_wechat::core::media::{
@@ -446,4 +449,83 @@ fn group_mode_deserializes() {
     assert_eq!(m, GroupMode::MentionOnly);
     let p: Platform = serde_json::from_str("\"wechat_personal\"").unwrap();
     assert_eq!(p, Platform::WechatPersonal);
+}
+
+// -- M7 consumer-semantics families (BACKFILL-* / NOTICE-* / PORTAL-STATE-*) -----
+//
+// The SAME golden vectors the TS core and the real DSH-Movie consumer assert
+// (G.6 #6 two-sided): `backfill`/`notice` drive `decide_relay`, `portal-state`
+// drives `interpret_portal_state`.
+
+fn consumer_event(inp: &Value) -> ConsumerEvent {
+    let ev = &inp["event"];
+    ConsumerEvent {
+        event_type: ev["type"].as_str().unwrap_or("").to_string(),
+        content: ev["content"].clone(),
+        origin_server_ts: ev["origin_server_ts"].as_i64(),
+    }
+}
+
+fn relay_context(inp: &Value) -> RelayContext {
+    RelayContext {
+        bot_joined_at: inp["context"]["botJoinedAt"].as_i64(),
+    }
+}
+
+fn assert_relay_family(dir: &str) {
+    for file in load_family(dir) {
+        for c in cases(&file) {
+            let got = decide_relay(&consumer_event(&c["input"]), &relay_context(&c["input"]));
+            assert_eq!(
+                got.as_str(),
+                c["expected"].as_str().unwrap(),
+                "{dir}/{}",
+                name(c)
+            );
+        }
+    }
+}
+
+#[test]
+fn amss_backfill_relay_conformance() {
+    assert_relay_family("backfill");
+}
+
+#[test]
+fn amss_notice_relay_conformance() {
+    assert_relay_family("notice");
+}
+
+#[test]
+fn amss_portal_state_conformance() {
+    for file in load_family("portal-state") {
+        for c in cases(&file) {
+            let hint = interpret_portal_state(&c["input"]);
+            let exp = &c["expected"];
+            assert_eq!(
+                hint.platform,
+                exp["platform"].as_str().map(str::to_string),
+                "portal-state/{}/platform",
+                name(c)
+            );
+            assert_eq!(
+                hint.remote_conversation_id,
+                exp["remoteConversationId"].as_str().map(str::to_string),
+                "portal-state/{}/remoteConversationId",
+                name(c)
+            );
+            assert_eq!(
+                hint.is_group,
+                exp["isGroup"].as_bool(),
+                "portal-state/{}/isGroup",
+                name(c)
+            );
+            assert_eq!(
+                hint.authoritative,
+                exp["authoritative"].as_bool().unwrap(),
+                "portal-state/{}/authoritative",
+                name(c)
+            );
+        }
+    }
 }
