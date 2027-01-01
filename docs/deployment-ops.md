@@ -10,6 +10,10 @@
 >
 > **systemd is the only supported deployment path in v1.** Container images are
 > deferred (see [I.9](#i9-single-host-loopback--docker-deferred)).
+>
+> **For a from-scratch host install** (prerequisites/toolchains, PostgreSQL, optional
+> Caddy, Synapse, Element Web, and the bridges' first-time systemd setup + uninstall)
+> see [`INSTALLATION.md`](INSTALLATION.md). This runbook is the day-2 operator reference.
 
 | Topic | Ref | Where |
 |---|---|---|

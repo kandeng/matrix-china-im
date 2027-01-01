@@ -8,8 +8,10 @@ that mirror IM conversations bidirectionally into Synapse rooms.
 > (architecture, adapter sourcing, Matrix core, deployment, DSH-Movie integration,
 > licensing, milestones, verification).
 >
-> **New here?** Start with [`docs/QUICK_START.md`](docs/QUICK_START.md) - install,
-> configure, run, verify, and the security policy.
+> **New here?** Start with [`docs/QUICK_START.md`](docs/QUICK_START.md) (orientation
+> + security policy), then follow [`docs/INSTALLATION.md`](docs/INSTALLATION.md) for
+> the full single-host install (prerequisites, PostgreSQL, optional Caddy, Synapse,
+> Element Web, the bridges as systemd services, and uninstall).
 
 ## Bridges
 
@@ -90,7 +92,11 @@ docs/                DESIGN.md (frozen spec) + QUICK_START, AMSS, contract, ops,
 
 ## Getting started
 
-Full step-by-step install / configure / run / verify: [`docs/QUICK_START.md`](docs/QUICK_START.md).
+Full from-scratch install on Ubuntu, in dependency order (prerequisites/toolchains,
+PostgreSQL, optional Caddy, Synapse, Element Web, the bridges as systemd services, a
+consolidated lifecycle + journal-log section, verify, and uninstall):
+[`docs/INSTALLATION.md`](docs/INSTALLATION.md). Quick orientation:
+[`docs/QUICK_START.md`](docs/QUICK_START.md).
 
 Prereqs: Node >= 20 + pnpm >= 9, Rust stable, **FFmpeg** (both TS and Rust test jobs).
 
@@ -102,7 +108,7 @@ cargo fetch --locked                # Rust workspace
 
 Per-bridge install/quickstart (registration generation, `homeserver.yaml` wiring,
 systemd, first-run login) is documented under [`docs/`](docs/) - see
-[`docs/QUICK_START.md`](docs/QUICK_START.md), [`docs/deployment-ops.md`](docs/deployment-ops.md),
+[`docs/INSTALLATION.md`](docs/INSTALLATION.md), [`docs/deployment-ops.md`](docs/deployment-ops.md),
 and [`docs/smoke/`](docs/smoke/) (container images deferred).
 
 ## Development & verification

@@ -16,6 +16,14 @@ deploy/harness/state/
 *.sqlite3
 *.sqlite3-*
 
+# live host secrets (TLS keypairs, cloud OAuth) — NEVER commit/push (DESIGN.md I.3)
+deploy/tls/
+*.pem
+*.key
+*.p12
+*.pfx
+*oauth*.json
+
 # media cache, logs, temp
 media-cache/
 *.log
