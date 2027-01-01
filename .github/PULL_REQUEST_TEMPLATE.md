@@ -18,9 +18,9 @@
       `vendor/UPSTREAM.md` re-sync log updated if the vendored source changed.
 - [ ] Docs updated where behaviour changed: `docs/DESIGN.md` (system design),
       `docs/dsh-movie-contract.md` (consumer contract), `docs/deployment-ops.md` (ops),
-      `CHANGELOG.md`.
+      `docs/CHANGELOG.md`.
 - [ ] Personal-WeChat (`crates/wechat-bridge`) changes keep the EXPERIMENTAL framing and the
-      WeChat-ToS / account-ban warning (see `SECURITY.md`).
+      WeChat-ToS / account-ban warning (see the Security section of `docs/QUICK_START.md`).
 
 ## How was it verified?
 <!-- Commands run, fixtures added, synthetic-account smoke, etc. Live-IM testing is NOT required

@@ -1,4 +1,4 @@
-//! Bridge configuration (DESIGN.md Part L M4, SECURITY.md fail-closed posture).
+//! Bridge configuration (DESIGN.md Part L M4, docs/QUICK_START.md Security fail-closed posture).
 //!
 //! [`BridgeConfig::from_env`] reads the operator's environment and FAILS CLOSED:
 //! any missing/empty required secret or unparseable value is a hard

@@ -5,7 +5,7 @@
 //! ACCOUNT BAN. It is therefore PERMANENTLY gated behind `allow_personal_wechat`
 //! (default **off**); with the gate off this binary serves the appservice surface
 //! and `/health` but attaches NO live WeChat backend (offline/synthetic only).
-//! See SECURITY.md and docs/DESIGN.md Part D.3.1.
+//! See docs/QUICK_START.md (Security) and docs/DESIGN.md Part D.3.1.
 //!
 //! Responsibilities:
 //!   - `--generate-registration [path]` — mint `registration.yaml` (Part E) and exit.

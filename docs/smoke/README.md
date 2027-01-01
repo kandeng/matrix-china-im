@@ -11,7 +11,7 @@
 Per-bridge functional + operational verification:
 
 - [`smoke-wechat.md`](smoke-wechat.md) — **EXPERIMENTAL**; dedicated disposable
-  account only, behind `ALLOW_PERSONAL_WECHAT=true` in a lab env (SECURITY.md).
+  account only, behind `ALLOW_PERSONAL_WECHAT=true` in a lab env (`../QUICK_START.md#security`).
 - [`smoke-wecom.md`](smoke-wecom.md) — WeCom, official API.
 - [`smoke-dingtalk.md`](smoke-dingtalk.md) — DingTalk, official Stream API.
 

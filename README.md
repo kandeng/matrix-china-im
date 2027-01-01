@@ -7,6 +7,9 @@ that mirror IM conversations bidirectionally into Synapse rooms.
 > **Design authority:** [`docs/DESIGN.md`](docs/DESIGN.md) - the system design spec
 > (architecture, adapter sourcing, Matrix core, deployment, DSH-Movie integration,
 > licensing, milestones, verification).
+>
+> **New here?** Start with [`docs/QUICK_START.md`](docs/QUICK_START.md) - install,
+> configure, run, verify, and the security policy.
 
 ## Bridges
 
@@ -23,7 +26,8 @@ that mirror IM conversations bidirectionally into Synapse rooms.
 - **Experimental:** **personal WeChat** - uses an **unofficial** protocol that may violate
   Tencent's ToS and can get an account **banned**. Gated behind `allow_personal_wechat`
   (**off by default**), lab/test only, dedicated disposable accounts. It is **never**
-  production-ready in v1 regardless of test results. See [`SECURITY.md`](SECURITY.md).
+  production-ready in v1 regardless of test results. See
+  [`docs/QUICK_START.md` - Security](docs/QUICK_START.md#security).
 
 ## Status
 
@@ -80,10 +84,13 @@ packages/dingtalk    @matrix-china-im/dingtalk  DingTalk adapter (TS)
 crates/wechat-bridge matrix-china-wechat        WeChat bridge (Rust)
 vendor/              MIT-derived openclaw-china transport (provenance: vendor/UPSTREAM.md)
 deploy/              systemd units, env templates, scripts, docker-compose, synapse snippet
-docs/                DESIGN.md (frozen spec) + AMSS, contract, ops, pins, extending, smoke
+docs/                DESIGN.md (frozen spec) + QUICK_START, AMSS, contract, ops,
+                     pins, extending, smoke, CONTRIBUTING, CHANGELOG
 ```
 
-## Getting started (M0 skeleton - implementation lands M1+)
+## Getting started
+
+Full step-by-step install / configure / run / verify: [`docs/QUICK_START.md`](docs/QUICK_START.md).
 
 Prereqs: Node >= 20 + pnpm >= 9, Rust stable, **FFmpeg** (both TS and Rust test jobs).
 
@@ -95,13 +102,14 @@ cargo fetch --locked                # Rust workspace
 
 Per-bridge install/quickstart (registration generation, `homeserver.yaml` wiring,
 systemd, first-run login) is documented under [`docs/`](docs/) - see
-[`docs/deployment-ops.md`](docs/deployment-ops.md) and [`docs/smoke/`](docs/smoke/)
-(complete at M8; container images deferred).
+[`docs/QUICK_START.md`](docs/QUICK_START.md), [`docs/deployment-ops.md`](docs/deployment-ops.md),
+and [`docs/smoke/`](docs/smoke/) (container images deferred).
 
 ## Development & verification
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md). Conformance fixtures are asserted by both
-language test runners against AMSS rule IDs.
+See [`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md). Conformance fixtures are asserted by both
+language test runners against AMSS rule IDs. Release history:
+[`docs/CHANGELOG.md`](docs/CHANGELOG.md).
 
 ## License & attribution
 

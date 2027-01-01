@@ -119,7 +119,10 @@ matrix-china-im/
 │                                   #   procedure + regression checklist — D.3.1),
 │                                   # SMOKE.md per bridge (live smoke-test checklist — M.2),
 │                                   # extending.md (add a new IM platform: implement RemoteAdapter,
-│                                   #   reuse the core, add AMSS fixtures + a minimal skeleton — M8.1)
+│                                   #   reuse the core, add AMSS fixtures + a minimal skeleton — M8.1),
+│                                   # QUICK_START.md (install/configure/run/verify + the security policy —
+│                                   #   the former root SECURITY.md, merged), CONTRIBUTING.md
+│                                   #   (build/test/verify conventions), CHANGELOG.md (release history)
 ├── .github/                        # ISSUE_TEMPLATE/{bug_report,feature_request,config.yml}, CI workflows
 │                                   #   (CI prereqs: ffmpeg on BOTH TS + Rust jobs, Node/pnpm + Rust
 │                                   #   toolchains; git-LFS only if large fixtures — M.4)
@@ -127,8 +130,6 @@ matrix-china-im/
 │                                   #   "Supported vs Experimental" (DingTalk/WeCom prod, personal-WeChat
 │                                   #   experimental) + a consolidated "Non-goals (v1)" section + mautrix
 │                                   #   comparison (M8.1)
-├── SECURITY.md                     # private vuln-disclosure policy; never paste secrets/as_token
-├── CONTRIBUTING.md                 # build/test/verify conventions
 ├── THIRD_PARTY_NOTICES.txt         # openclaw-china (MIT), agent-wechat (MIT)
 └── LICENSE                         # MIT
 ```
@@ -1146,7 +1147,7 @@ Four nuances that keep the model exact:
   semantics, altering ghost-MXID or namespace schemes, or any change requiring a DSH-Movie code change.
   Every MAJOR bump ships a **`CHANGELOG.md` entry marked `BREAKING`** + a **migration note** in
   `docs/dsh-movie-contract.md`, and the M.7 consumer contract-test is updated in the same PR.
-- **`CHANGELOG.md`** (Keep-a-Changelog format) per release; `SECURITY.md` lists **supported versions**
+- **`CHANGELOG.md`** (Keep-a-Changelog format) per release; the Security section of `docs/QUICK_START.md` lists **supported versions**
   (M8.1). Vendored `openclaw-china` provenance + the agent-wechat crate pins are versioned separately
   (D.2.1 `vendor/UPSTREAM.md`, D.3.1 `docs/wechat-crates-pins.md`).
 
@@ -1208,9 +1209,10 @@ Four nuances that keep the model exact:
   `--generate-registration`, `homeserver.yaml` wiring, systemd/docker, first-run login) **and a
   "Supported vs Experimental" + consolidated "Non-goals (v1)" section** (multi-account, multi-host,
   per-conversation override, MXC retention, ghost GC, fuzz/chaos, no-OpenClaw-migration);
-  **`.github/ISSUE_TEMPLATE/`** (`bug_report.md`, `feature_request.md`, `config.yml`); **`SECURITY.md`**
-  (private vuln-disclosure, supported versions, "never paste secrets/`as_token`/`registration.yaml`",
-  personal-WeChat ToS/ban warning); **`CONTRIBUTING.md`** (build/test/verify + the CI prereqs, M.4);
+  **`.github/ISSUE_TEMPLATE/`** (`bug_report.md`, `feature_request.md`, `config.yml`); the Security
+  section of **`docs/QUICK_START.md`** (private vuln-disclosure, supported versions, "never paste
+  secrets/`as_token`/`registration.yaml`", personal-WeChat ToS/ban warning); **`docs/CONTRIBUTING.md`**
+  (build/test/verify + the CI prereqs, M.4);
   **`docs/extending.md`** (add a new IM platform: implement `RemoteAdapter`, reuse the Matrix core,
   add AMSS conformance fixtures — with a minimal adapter skeleton); **`CHANGELOG.md`** + committed
   `Cargo.lock`/`pnpm-lock.yaml` (K.1/M.4); a **mautrix comparison** paragraph for reviewers (polyglot
@@ -1343,7 +1345,7 @@ account — ban risk). Captured as a per-bridge `SMOKE.md` + `docs/deployment-op
 - **Fixture assets — git-LFS fallback only.** Default = small/synthetic blobs + generate-at-test-time
   for oversized (M.1). If real recorded platform media must be committed: `git lfs install` prereq +
   `.gitattributes` globs (`packages/core/test/fixtures/**/*.{png,jpg,mp4,ogg,wav,amr,silk,webm}`) +
-  `actions/checkout` `lfs: true` + note the LFS quota. All prereqs documented in `CONTRIBUTING.md`.
+  `actions/checkout` `lfs: true` + note the LFS quota. All prereqs documented in `docs/CONTRIBUTING.md`.
 - **Committed lockfiles (reproducible builds).** The bridges are **deployable apps, not libraries**, so
   **`Cargo.lock` + `pnpm-lock.yaml` are committed** and CI builds from them (`cargo test --locked`,
   `pnpm install --frozen-lockfile`). A lockfile change requires a green build + the vuln scan below.
