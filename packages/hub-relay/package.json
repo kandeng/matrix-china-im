@@ -1,0 +1,29 @@
+{
+  "name": "@matrix-china-im/hub-relay",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cross-Platform Hub Relay (design02) - a standalone Matrix Client-Server bot that merges the three per-platform portal rooms into one shared hub room. EXPERIMENTAL: M0 scaffold + spike-independent skeleton only; the hub->portal send path (M2) is gated on the Part P spike.",
+  "license": "MIT",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "matrix-china-hub-relay": "dist/main.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "lint": "echo \"(lint placeholder)\""
+  },
+  "dependencies": {
+    "@matrix-china-im/core": "workspace:*",
+    "better-sqlite3": "^13.2.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}
