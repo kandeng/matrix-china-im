@@ -10,4 +10,4 @@ dependency of `crates/wechat-bridge` (link-time), pinned in
 `docs/build/wechat-crates-pins.md`.
 
 All copied files retain their original MIT copyright headers. Attribution:
-`/THIRD_PARTY_NOTICES.txt`. Design authority: `docs/design.md` Part D + Part K.
+`/THIRD_PARTY_NOTICES.txt`. Design authority: `docs/specs/design01.md` Part D + Part K.

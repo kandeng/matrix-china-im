@@ -12,7 +12,7 @@ step.
 > **Scope.** This is the *install* guide. Day-2 operations (secrets, safe-stop
 > internals, backup/restore/upgrade, metrics, log rotation, control-room authz) live
 > in [`deployment-ops.md`](operation/deployment-ops.md); the design rationale in
-> [`design.md`](design.md). Runtime chat/operation — connecting your
+> [`design01.md`](specs/design01.md). Runtime chat/operation — connecting your
 > WeChat / WeCom / DingTalk accounts, portal rooms, the control room, and the
 > security policy — is in [`usage.md`](usage.md).
 

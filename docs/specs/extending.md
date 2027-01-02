@@ -1,7 +1,7 @@
 # Adding a new IM platform
 
 > **Status: complete (M8).** v1 ships WeChat / WeCom / DingTalk; this is the
-> documented extension path for future platforms (design.md Part F, M.1). The core
+> documented extension path for future platforms (design01.md Part F, M.1). The core
 > (portals, ghosts, mapping, dedup, outbox, media, control room, health,
 > registration) is **reused as-is** — a new platform is a **thin adapter, not a
 > fork**.
@@ -12,11 +12,11 @@
    behaviourally identical — they assert the **same** golden AMSS fixtures
    (`packages/core/test/fixtures/`), so a new platform inherits cross-language
    conformance for free.
-2. **Implement `RemoteAdapter`** (design.md Part F): inbound/outbound send,
+2. **Implement `RemoteAdapter`** (design01.md Part F): inbound/outbound send,
    media, quoting, capability flags, error classification.
 3. **Reserve identities:** a new AS `id`, a disjoint ghost namespace
    (`@<platform>_*`), an exclusive control-room **alias** namespace
-   (`#matrix-china-<label>-control.*`), and an AS port (design.md Part C table).
+   (`#matrix-china-<label>-control.*`), and an AS port (design01.md Part C table).
    `packages/core/src/registration.ts` (`generateRegistration`) derives all of
    these from the `Platform` spelling — add the platform there and in
    `packages/core/src/types.ts` (+ the Rust `Platform` enum in

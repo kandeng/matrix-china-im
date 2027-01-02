@@ -1,7 +1,7 @@
 # Deployment & operations
 
 > **Status: complete (M8).** This is the operator runbook for the three bridges
-> (WeChat=Rust `:9001`, WeCom=TS `:9002`, DingTalk=TS `:9003`). It covers design.md
+> (WeChat=Rust `:9001`, WeCom=TS `:9002`, DingTalk=TS `:9003`). It covers design01.md
 > **I.2-I.10**: install, secrets/permissions, FFmpeg, safe stop, metrics, backup &
 > restore, log rotation, the single-host loopback assumption, and full Synapse
 > wiring. The units, env templates, and helper scripts live under
@@ -295,7 +295,7 @@ disables the platform entirely (Part N).
 
 # M6 - Operator control & observability
 
-Landed at **M6** (design.md Part L / Part I). Every bridge (WeChat=Rust :9001,
+Landed at **M6** (design01.md Part L / Part I). Every bridge (WeChat=Rust :9001,
 WeCom=TS :9002, DingTalk=TS :9003) serves `GET /health` and (opt-in) `GET
 /metrics` on its **existing loopback listener** - no new port is opened (I.9
 single-host assumption). All three read the **same** operator env knobs from a

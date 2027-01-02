@@ -1,11 +1,11 @@
 # Changelog
 
 All notable changes to this project are documented here.
-Format: Keep a Changelog. Versioning: SemVer (see docs/design.md K.1).
+Format: Keep a Changelog. Versioning: SemVer (see docs/specs/design01.md K.1).
 
 ## [Unreleased]
 ### Added
-- M8 Deployment, hardening, acceptance (design.md Part I / M8). **systemd is the only
+- M8 Deployment, hardening, acceptance (design01.md Part I / M8). **systemd is the only
   supported deployment path** in v1; container images are deferred. Acceptance is
   **offline gates only** (CI green) - the live systemd/Synapse smoke is an operator
   **manual phase** guided by the completed `docs/smoke/` checklists. **No new
@@ -47,7 +47,7 @@ Format: Keep a Changelog. Versioning: SemVer (see docs/design.md K.1).
   - **DEFERRED:** the M8.1 `matrix.org` ecosystem-listing publication
     (`https://matrix.org/ecosystem/bridges/`) is **NOT** done - it is deferred pending
     the operator's thorough manual testing. No external posting of any kind.
-- M6 Operator control & observability (design.md Part L / Part I.1, I.6, I.11). All
+- M6 Operator control & observability (design01.md Part L / Part I.1, I.6, I.11). All
   three bridges (WeChat=Rust :9001, WeCom=TS :9002, DingTalk=TS :9003) now serve
   `GET /health` (I.1 shape; the report's own `httpStatus` drives the 200/503 code) and
   opt-in `GET /metrics` (I.6 Tier-2 Prometheus text) on their **existing loopback
@@ -87,7 +87,7 @@ Format: Keep a Changelog. Versioning: SemVer (see docs/design.md K.1).
   - Batch E: docs (`deployment-ops.md` control-room/`/health`/`/metrics`/scrape/log
     sections, `wechat-crates-pins.md` metrics-serializer disposition), env templates,
     harness README, and the final full offline gate.
-- M5 Appservice wiring x3 against local Synapse (design.md Part L). Registers all three
+- M5 Appservice wiring x3 against local Synapse (design01.md Part L). Registers all three
   appservices (WeChat=Rust :9001, WeCom=TS :9002, DingTalk=TS :9003) against a real
   Synapse and proves the full acceptance set: transactions arrive + `txnId` dedup,
   inbound portal creation (exact E.2 settings) + ghost provisioning + media upload
@@ -95,7 +95,7 @@ Format: Keep a Changelog. Versioning: SemVer (see docs/design.md K.1).
   retries/backoff/circuit-breaker. Live smoke vs the production Synapse at
   `127.0.0.1:8008`: **64 passed / 0 failed / 0 skipped**; teardown restores
   `homeserver.yaml` byte-for-byte (reversible). Default CI stays offline + deterministic
-  (the live smoke is a separate local harness per design.md M.4).
+  (the live smoke is a separate local harness per design01.md M.4).
   - Batch A: Rust `LiveMatrixClient` (`crates/wechat-bridge/src/matrix/live_client.rs`)
     over the **adopted** `matrix-sdk` `=0.21.0` behind the existing `MatrixClient` port.
     matrix-sdk supplies the homeserver URL + a shared `reqwest` 0.13 handle
@@ -129,7 +129,7 @@ Format: Keep a Changelog. Versioning: SemVer (see docs/design.md K.1).
 - `live.ts` auto-joins the ghost before send (matrix-appservice-bridge `Intent` parity).
 - M4 WeChat bridge (Rust, `crates/wechat-bridge`) - a native Rust projection of the
   shared AMSS core asserting the SAME golden conformance fixtures as the TypeScript
-  core (design.md M.1, acceptance #9). Personal WeChat is PERMANENTLY EXPERIMENTAL
+  core (design01.md M.1, acceptance #9). Personal WeChat is PERMANENTLY EXPERIMENTAL
   (unofficial protocol, ToS/ban risk): gated behind `allow_personal_wechat` (off),
   no live-WeChat testing.
   - Batch A: Rust `core` parity (ids/sanitize/timestamps/prefix/relates/media/group
@@ -160,6 +160,6 @@ Format: Keep a Changelog. Versioning: SemVer (see docs/design.md K.1).
 - M0 repository skeleton: pnpm workspace (packages/core, packages/wecom,
   packages/dingtalk), cargo workspace (crates/wechat-bridge), deploy/, docs/,
   vendor/, .github/, LICENSE (MIT), THIRD_PARTY_NOTICES.txt.
-- docs/design.md: the system design spec.
+- docs/specs/design01.md: the system design spec.
 
 ## [0.0.0] - not yet released

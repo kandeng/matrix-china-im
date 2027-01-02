@@ -1,4 +1,4 @@
-# Live smoke-test checklists (design.md M.2)
+# Live smoke-test checklists (design01.md M.2)
 
 > **Status: complete (M8).** These are the **operator manual-phase** checklists.
 > M8 acceptance is **offline gates only** (CI green); the live systemd + Synapse

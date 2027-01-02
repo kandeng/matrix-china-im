@@ -16,7 +16,7 @@
       gitignored; never paste them into issues, PRs, or logs.
 - [ ] Vendored code (`vendor/openclaw-china/**`): MIT headers + `vendor/NOTICE` +
       `vendor/UPSTREAM.md` re-sync log updated if the vendored source changed.
-- [ ] Docs updated where behaviour changed: `docs/design.md` (system design),
+- [ ] Docs updated where behaviour changed: `docs/specs/design01.md` (system design),
       `docs/specs/dsh-movie-contract.md` (consumer contract), `docs/operation/deployment-ops.md` (ops),
       `docs/CHANGELOG.md`.
 - [ ] Personal-WeChat (`crates/wechat-bridge`) changes keep the EXPERIMENTAL framing and the
@@ -24,7 +24,7 @@
 
 ## How was it verified?
 <!-- Commands run, fixtures added, synthetic-account smoke, etc. Live-IM testing is NOT required
-     for merge; offline/synthetic verification is (design.md Part M). -->
+     for merge; offline/synthetic verification is (design01.md Part M). -->
 
 ## Screenshots / logs (optional)
 <!-- Redact tokens before pasting. -->

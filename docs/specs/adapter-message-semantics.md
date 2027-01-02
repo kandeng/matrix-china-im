@@ -2,7 +2,7 @@
 
 > **Status: NORMATIVE.** Version 1.0.0 (authored at M1).
 > This document is the **cross-language source of truth** for message semantics in
-> `matrix-china-im`. `design.md` Part F fixes the *shapes*; the AMSS fixes the *semantics* so the
+> `matrix-china-im`. `design01.md` Part F fixes the *shapes*; the AMSS fixes the *semantics* so the
 > Rust WeChat bridge cannot drift from the TypeScript core. Both the TS interfaces
 > (`packages/core`) and the Rust structs (`crates/wechat-bridge`) are **projections of this spec**.
 >
@@ -14,7 +14,7 @@
 - **Applies to:** all three bridges (WeChat/Rust, WeCom/TS, DingTalk/TS) and to any consumer of the
   portal rooms (notably DSH-Movie, via `docs/specs/dsh-movie-contract.md`).
 - **Enforcement:** every rule below carries a stable **rule ID**. The golden conformance fixtures
-  (`packages/core/test/fixtures/**`, `design.md` M.1) are each tagged with the rule ID(s) they
+  (`packages/core/test/fixtures/**`, `design01.md` M.1) are each tagged with the rule ID(s) they
   verify and are asserted by **both** `vitest` (TS) and `cargo test` (Rust). CI **MUST** fail when
   the two implementations disagree on any fixture. A rule with no fixture is a spec defect.
 - **Change policy:** adding a rule ID is a minor change; renumbering, removing, or changing the
@@ -22,7 +22,7 @@
   major version and update `docs/specs/dsh-movie-contract.md` in the same commit.
 - **Defaults:** every configuration knob referenced here (`mediaCaptionWindowMs`,
   `textMediaWindowMs`, `media_max_size_bytes`, pacing caps, dedup TTL, …) has its default pinned in
-  `design.md` Part N / the per-bridge env template; the AMSS pins the *behaviour*, not the number,
+  `design01.md` Part N / the per-bridge env template; the AMSS pins the *behaviour*, not the number,
   except where a number is itself the interoperability contract (explicitly stated inline).
 
 ---
@@ -63,7 +63,7 @@
   quotes a message authored by the bridge's own ghost MUST be treated as an implicit @-mention of
   the bot (i.e. it satisfies the admission gate of §7).
 
-## 3. `MEDIA-*` — media pipeline (cross-language, `design.md` F.1)
+## 3. `MEDIA-*` — media pipeline (cross-language, `design01.md` F.1)
 
 - **MEDIA-1 (prompt fetch + size gate).** Inbound remote media MUST be fetched promptly (remote
   URLs/keys expire) and MUST be rejected cleanly when `size > media_max_size_bytes`. "Cleanly" =
@@ -98,7 +98,7 @@
 - **TEXT-2 (remote @-markup).** Remote @-markup MUST be **stripped** from the plain `text` body and
   represented solely via `m.mentions` (avoids double-rendering and spoofable markup).
 - **TEXT-3 (display-name resolution).** The display name used for a sender MUST follow the
-  resolution order of `design.md` G.4 (remote `senderName` sanitized → ghost `display_name` →
+  resolution order of `design01.md` G.4 (remote `senderName` sanitized → ghost `display_name` →
   remote id fallback).
 - **TEXT-4 (outbound prefix).** When prefixing applies (G.4: group rooms, or DMs configured to
   prefix), the outbound body MUST be exactly `"[<displayName>]: <body>"`. The delimiter `"]: "` is
@@ -146,7 +146,7 @@
 ## 8. `ERR-*` — error taxonomy and fail-closed behaviour
 
 - **ERR-1 (classification).** Every send failure MUST map to a `SendResult.errorCode` plus a
-  `retriable` boolean; the taxonomy is fixed in `design.md` (rate-limit, network, auth, oversize,
+  `retriable` boolean; the taxonomy is fixed in `design01.md` (rate-limit, network, auth, oversize,
   unsupported-type, platform-reject, unknown).
 - **ERR-2 (retriable).** `retriable=true` MUST enqueue into the per-conversation FIFO outbox with
   exponential backoff + jitter, bounded by max attempts; on exhaustion it becomes a clean reject
@@ -164,7 +164,7 @@
 - **CAP-3.** The Matrix core MUST NOT branch on `platform` beyond reading `capabilities`; all
   platform differences MUST flow through the adapter + capabilities.
 
-## 10. `CARD-*` — DingTalk card / richText normalization (`design.md` G.5)
+## 10. `CARD-*` — DingTalk card / richText normalization (`design01.md` G.5)
 
 - **CARD-1.** With `dingtalk_render_cards` enabled, a richText/card MUST normalize to an `m.text`
   (+ `format: org.matrix.custom.html` body, HTML-escaped per SANITIZE-5) plus zero-or-more `m.image`
@@ -231,5 +231,5 @@ Applies to `conversationName`, `senderName`, room name/topic, and ghost `display
   `cargo test` suite MUST both load the same fixtures; divergence fails CI.
 - Media fixtures use small, generated, deterministic assets committed as normal git blobs; the
   oversized-reject case generates its large input at test time (never a committed blob).
-- Vectors that verify behaviour specified only in `design.md` (e.g. pacing, Part N / D.3.1)
+- Vectors that verify behaviour specified only in `design01.md` (e.g. pacing, Part N / D.3.1)
   tag the DESIGN part (e.g. `"rules": ["Part-N/pacing"]`) instead of an AMSS rule ID.

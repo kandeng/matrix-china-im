@@ -1,4 +1,4 @@
-# Vendored upstream provenance & re-sync log (design.md D.2.1)
+# Vendored upstream provenance & re-sync log (design01.md D.2.1)
 
 This directory holds **MIT-derived transport source** copied from `openclaw-china`
 (Moltbot). Only the WeCom + DingTalk **transport** is kept; the openclaw/Moltbot

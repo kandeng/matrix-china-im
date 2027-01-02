@@ -4,7 +4,7 @@ WeChat / WeCom / DingTalk <-> [Matrix](https://matrix.org) (Synapse) **portal-ro
 A polyglot (**Rust + TypeScript**) monorepo producing **three Matrix Application Services**
 that mirror IM conversations bidirectionally into Synapse rooms.
 
-> **Design authority:** [`docs/design.md`](docs/design.md) - the system design spec
+> **Design authority:** [`docs/specs/design01.md`](docs/specs/design01.md) - the system design spec
 > (architecture, adapter sourcing, Matrix core, deployment, DSH-Movie integration,
 > licensing, milestones, verification).
 >
@@ -65,7 +65,7 @@ run by the operator against a live account using the checklists in
 - No **fuzz/chaos** testing (deferred hardening track).
 - **No migration** from any prior OpenClaw IM deployment - this is **greenfield / fresh-start only**.
 
-Details + rationale: [`docs/design.md`](docs/design.md) (Part A + Part N).
+Details + rationale: [`docs/specs/design01.md`](docs/specs/design01.md) (Part A + Part N).
 
 ## How this differs from mautrix-* bridges
 
@@ -87,7 +87,7 @@ packages/dingtalk    @matrix-china-im/dingtalk  DingTalk adapter (TS)
 crates/wechat-bridge matrix-china-wechat        WeChat bridge (Rust)
 vendor/              MIT-derived openclaw-china transport (provenance: vendor/UPSTREAM.md)
 deploy/              systemd units, env templates, scripts, docker-compose, synapse snippet
-docs/                design.md (frozen spec) + INSTALLATION, USAGE, AMSS, contract,
+docs/                design01.md (frozen spec) + INSTALLATION, USAGE, AMSS, contract,
                      ops, pins, extending, smoke, CONTRIBUTING, CHANGELOG
 ```
 

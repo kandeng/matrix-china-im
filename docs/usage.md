@@ -298,10 +298,10 @@ When reporting issues or asking for help, **never** paste:
 - any `*.env` contents, access tokens, or WeChat credentials / QR codes
 
 Redact them first. The bridges log with token/secret redaction
-([`design.md`](design.md) I.3).
+([`design01.md`](specs/design01.md) I.3).
 
 ### Supported versions
-See the release/versioning policy in [`design.md`](design.md) K.1. Only the latest
+See the release/versioning policy in [`design01.md`](specs/design01.md) K.1. Only the latest
 released version of each bridge receives security fixes.
 
 ### personal-WeChat — ToS / ban risk
@@ -310,7 +310,7 @@ Tencent's Terms of Service and can result in **account suspension or ban**. It i
 **experimental** and gated behind `allow_personal_wechat` / `ALLOW_PERSONAL_WECHAT`
 (**off by default**). Use only in lab/test environments with **dedicated disposable
 accounts**, never a primary account, and never treat it as production-ready
-([`design.md`](design.md) Part N; opt-in procedure in
+([`design01.md`](specs/design01.md) Part N; opt-in procedure in
 [`deployment-ops.md`](operation/deployment-ops.md#personal-wechat-opt-in-experimental)).
 
 ---
@@ -323,5 +323,5 @@ accounts**, never a primary account, and never treat it as production-ready
 - **DSH-Movie integration contract** (m.notice-ignore, backfill non-actionable,
   auto-accept invites, portal-state hint) — [`dsh-movie-contract.md`](specs/dsh-movie-contract.md).
 - **Message-semantics rules (AMSS)** — [`adapter-message-semantics.md`](specs/adapter-message-semantics.md).
-- **Design rationale** — [`design.md`](design.md).
+- **Design rationale** — [`design01.md`](specs/design01.md).
 - **Security policy** — [§9 — Security](#9-security).

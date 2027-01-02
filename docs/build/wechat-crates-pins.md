@@ -5,7 +5,7 @@
 > the I.11 control-room authz surface, and the store/client power-level extensions -
 > with **no new crate dependencies** (see M6.0 below). Two of the
 > design's crate premises were found **broken** during M4 version resolution, forcing the
-> design-sanctioned fallbacks (design.md E.1 and D.3.1); M5 then **adopted `matrix-sdk`** as
+> design-sanctioned fallbacks (design01.md E.1 and D.3.1); M5 then **adopted `matrix-sdk`** as
 > the live-client backbone (see M5.0 below), reversing the M4 "not adopted" call now that a
 > live Synapse path is required. Personal WeChat has **no official API**; it stays
 > **permanently EXPERIMENTAL**, gated behind `allow_personal_wechat` (off), with **no
@@ -43,7 +43,7 @@
 
 ## M5.0 matrix-sdk adoption (last verified 2026-08-09)
 - **`matrix-sdk` `=0.21.0` is now ADOPTED** (M5 Batch A), reversing the M4 deferral:
-  design.md Part L / M5 requires proving transactions arrive + inbound portal/ghost/media +
+  design01.md Part L / M5 requires proving transactions arrive + inbound portal/ghost/media +
   outbound filter/loop-guard/MXC-download against a REAL Synapse, so a live homeserver client
   became necessary. It coexists with the existing `axum 0.8` / `tokio 1` / `http 1.x` graph
   (rustls backend via `rustls-aws-lc-rs`, no openssl).
@@ -54,7 +54,7 @@
   connection-pooled `reqwest` via `http_client().raw()`), and issues every E.1-port capability
   as a **raw Client-Server API call** over that shared `reqwest` handle carrying
   `Authorization: Bearer <as_token>` + the `?user_id=<ghost>` impersonation override
-  (send/state/profile/media-upload). This is the design.md E.1 "thin reqwest fallback",
+  (send/state/profile/media-upload). This is the design01.md E.1 "thin reqwest fallback",
   realised on top of the matrix-sdk HTTP backbone rather than a bare client. Media uses the
   *authenticated* `/_matrix/client/v1/media/*` endpoints a modern Synapse expects from an AS.
   Transient 429/5xx/connect/timeout failures retry with exponential backoff honouring
@@ -70,7 +70,7 @@
   end-to-end (encode at enqueue, decode at the adapter sender).
 
 ## M6.0 metrics-serializer disposition (hand-rolled, zero-dep)
-- **The `prometheus` crate was NOT adopted.** design.md I.6 Tier-2 needs only the
+- **The `prometheus` crate was NOT adopted.** design01.md I.6 Tier-2 needs only the
   Prometheus **text exposition format** (`text/plain; version=0.0.4; charset=utf-8`)
   served from `GET /metrics` on the EXISTING loopback axum listener - no new port,
   no registry macros, no histogram/summary machinery. Pulling in `prometheus`
@@ -130,7 +130,7 @@
 1. Bump the exact pin in `crates/wechat-bridge/Cargo.toml`.
 2. `cargo update -p <crate> --precise <new>`; refresh `Cargo.lock`.
 3. Run the **regression checklist** below; all AMSS fixtures must stay green.
-4. Record the bump in `CHANGELOG.md` (semver per design.md K.1).
+4. Record the bump in `CHANGELOG.md` (semver per design01.md K.1).
 
 ## Regression checklist
 - [ ] `cargo test --locked` green (incl. AMSS conformance fixtures).
