@@ -1,5 +1,5 @@
 /**
- * F.3 media-failure & partial-send policy (DESIGN.md F.3, acceptance #11). Pure
+ * F.3 media-failure & partial-send policy (design.md F.3, acceptance #11). Pure
  * resolution: a media failure NEVER silently drops the whole message — the text
  * part survives and each failed attachment becomes an `m.notice` placeholder
  * carrying `im.matrix_china.media_error{code}` (NOTICE-1, so DSH-Movie ignores

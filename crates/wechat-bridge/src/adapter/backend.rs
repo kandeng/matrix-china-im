@@ -1,7 +1,7 @@
-//! The `WechatBackend` port (DESIGN.md D.3.1) — the seam that isolates the
+//! The `WechatBackend` port (design.md D.3.1) — the seam that isolates the
 //! embedded `wechat-hub` backend inside `crates/wechat-bridge/src/adapter/`.
 //!
-//! `wechat-hub` is UNPUBLISHED (docs/wechat-crates-pins.md), so the real backend
+//! `wechat-hub` is UNPUBLISHED (docs/build/wechat-crates-pins.md), so the real backend
 //! binding is deferred; everything downstream codes against this port, which the
 //! synthetic [`super::fake_backend::FakeWechatBackend`] satisfies for the offline
 //! suite (hermetic, no network, no live WeChat) and an optional feature-gated

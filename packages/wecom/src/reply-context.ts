@@ -3,12 +3,12 @@
  *
  * Faithful port of openclaw-china `extensions/wecom/src/ws-reply-context.ts`
  * (MIT, version 2026.3.9-1); see /THIRD_PARTY_NOTICES.txt and /vendor/UPSTREAM.md.
- * DESIGN.md Part D.2 marks this file KEEP, so the state machine (register ->
+ * design.md Part D.2 marks this file KEEP, so the state machine (register ->
  * placeholder -> chunked stream updates -> finish, plus active media and
  * template-card updates, session/run/target routing indexes, TTL pruning, and
  * per-context FIFO send queue) is preserved verbatim.
  *
- * The only adaptation is the import seam (DESIGN.md D.2.1 "wrap, don't
+ * The only adaptation is the import seam (design.md D.2.1 "wrap, don't
  * rewrite"): frame *types* come from ./types.js, frame *builders* from
  * ./ws-protocol.js, and `WECOM_REPLY_MSG_ITEM_LIMIT` from ./ws-media.js. The
  * `send` callback is an injectable `WsSendFrame` so the whole machine is

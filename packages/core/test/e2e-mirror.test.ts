@@ -1,5 +1,5 @@
 /**
- * M7 Batch D — the simulated end-to-end mirror harness (DESIGN.md Part M
+ * M7 Batch D — the simulated end-to-end mirror harness (design.md Part M
  * "End-to-end mirror", Part L offline verifier).
  *
  * This composes a real {@link BridgeRuntime} from a **FakeAdapter ⇄

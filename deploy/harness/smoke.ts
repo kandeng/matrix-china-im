@@ -1,5 +1,5 @@
 /**
- * M5 LIVE smoke driver (DESIGN.md Part L / plan Task 4).
+ * M5 LIVE smoke driver (design.md Part L / plan Task 4).
  *
  * Runs the WeCom + DingTalk {@link BridgeRuntime}s IN-PROCESS against the real
  * production Synapse at 127.0.0.1:8008:

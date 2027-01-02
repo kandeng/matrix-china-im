@@ -6,7 +6,7 @@
  * inbound `message`/`event`/`status` notifications through the registered
  * handlers, and returns configurable response frames. This lets the adapter
  * (Batch 5) and outbound sender be exercised end-to-end with zero network access
- * (DESIGN.md Part L verifier).
+ * (design.md Part L verifier).
  */
 import type {
   WecomTransport,

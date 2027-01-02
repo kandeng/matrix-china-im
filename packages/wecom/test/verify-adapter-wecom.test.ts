@@ -1,5 +1,5 @@
 /**
- * verify-adapter-wecom (DESIGN.md Part L / M3 verifier): the WeCom
+ * verify-adapter-wecom (design.md Part L / M3 verifier): the WeCom
  * `RemoteAdapter`, driven by recorded WS callback frames (via the offline fake
  * transport) and recorded webhook HTTP requests, must produce exactly the
  * expected core `InboundMessage`s offline. It pins the end-to-end wiring:

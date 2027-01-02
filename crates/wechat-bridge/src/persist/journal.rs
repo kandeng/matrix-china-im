@@ -1,4 +1,4 @@
-//! The durable custody journal (DESIGN.md Part H, D7 replay-safety). WeChat is the
+//! The durable custody journal (design.md Part H, D7 replay-safety). WeChat is the
 //! only bridge that relies on a durable custody journal: `custody.jsonl` records the
 //! lifecycle of every outbound send so a crash/restart never loses or double-sends a
 //! message. Mirrors the `core.mjs` `Journal` permission/durability rules:

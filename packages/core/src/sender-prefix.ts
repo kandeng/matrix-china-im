@@ -1,5 +1,5 @@
 /**
- * AMSS TEXT-3/TEXT-4 + DESIGN.md G.4: sender display-name resolution and outbound
+ * AMSS TEXT-3/TEXT-4 + design.md G.4: sender display-name resolution and outbound
  * prefixing. Specified as an algorithm both cores implement identically.
  */
 import { sanitizeRemoteString } from "./sanitize.js";

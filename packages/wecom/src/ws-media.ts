@@ -4,7 +4,7 @@
  * Ported from openclaw-china `extensions/wecom/src/ws-media.ts` (MIT, version
  * 2026.3.9-1); see /THIRD_PARTY_NOTICES.txt and /vendor/UPSTREAM.md.
  *
- * Thin-adapter change (DESIGN.md Part D.2/F): upstream built a native reply
+ * Thin-adapter change (design.md Part D.2/F): upstream built a native reply
  * image item by reading a *local file path* through `@openclaw-china/shared`'s
  * `readMediaFromLocal` (a STRIP-set dependency). In this bridge outbound media
  * arrives already-decoded as core `MediaAttachment` bytes, so the builder takes

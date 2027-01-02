@@ -1,5 +1,5 @@
 /**
- * I.5 PID-file helpers (DESIGN.md Part I.5, M8).
+ * I.5 PID-file helpers (design.md Part I.5, M8).
  *
  * `deploy/scripts/stop.sh` must never kill on a port number alone: a freed port
  * can be grabbed by an unrelated process. The PID file is the primary identity

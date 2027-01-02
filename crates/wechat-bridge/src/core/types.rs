@@ -1,4 +1,4 @@
-//! Typed contracts (DESIGN.md Part F). A native projection of `packages/core/src/types.ts`.
+//! Typed contracts (design.md Part F). A native projection of `packages/core/src/types.ts`.
 
 use serde::{Deserialize, Serialize};
 
@@ -44,7 +44,7 @@ impl Platform {
     }
 }
 
-/// Result of an outbound send (DESIGN.md Part F `SendResult`, AMSS ERR-1).
+/// Result of an outbound send (design.md Part F `SendResult`, AMSS ERR-1).
 ///
 /// `retriable` drives the outbox retry/backoff decision; `error_code` carries the
 /// fixed error taxonomy. Mirrors `packages/core/src/types.ts` `SendResult`.
@@ -89,7 +89,7 @@ pub enum Transport {
     Websocket,
 }
 
-/// Per-platform adapter capabilities (DESIGN.md Part F `AdapterCapabilities`).
+/// Per-platform adapter capabilities (design.md Part F `AdapterCapabilities`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AdapterCapabilities {
@@ -101,7 +101,7 @@ pub struct AdapterCapabilities {
     pub transport: Transport,
 }
 
-/// Media bytes (DESIGN.md F.1). The TS `Uint8Array`/`Buffer` maps to `Vec<u8>`.
+/// Media bytes (design.md F.1). The TS `Uint8Array`/`Buffer` maps to `Vec<u8>`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaAttachment {
@@ -110,7 +110,7 @@ pub struct MediaAttachment {
     pub data: Vec<u8>,
 }
 
-/// A normalized inbound remote message (DESIGN.md Part F `InboundMessage`, AMSS).
+/// A normalized inbound remote message (design.md Part F `InboundMessage`, AMSS).
 /// Produced by the adapter's ingress normalization (D.2.1 seam) so every
 /// downstream consumer sees sanitized, validated fields.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

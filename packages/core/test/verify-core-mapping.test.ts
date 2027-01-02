@@ -4,7 +4,7 @@ import { Deduper, sendIdempotencyKey } from "../src/dedup.js";
 import { reverseMapReply } from "../src/relates.js";
 
 /**
- * verify-core-mapping (DESIGN.md Part M / M1 verifier): portal idempotency under race,
+ * verify-core-mapping (design.md Part M / M1 verifier): portal idempotency under race,
  * dedup TTL, reply reverse-map, echo filter.
  */
 describe("verify-core-mapping (M1 verifier)", () => {

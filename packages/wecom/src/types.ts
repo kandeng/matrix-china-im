@@ -5,7 +5,7 @@
  * (MIT, version 2026.3.9-1); see /THIRD_PARTY_NOTICES.txt and /vendor/UPSTREAM.md.
  * The Moltbot `ChannelPlugin`-facing `ResolvedWecomAccount` and the zod-config
  * re-exports are dropped: this bridge uses the hand-rolled config in ./config.js
- * and routes all generic semantics through @matrix-china-im/core (DESIGN.md Part F
+ * and routes all generic semantics through @matrix-china-im/core (design.md Part F
  * "thin adapters"). Field names on the wire types are preserved verbatim so
  * recorded fixtures from upstream stay valid.
  */

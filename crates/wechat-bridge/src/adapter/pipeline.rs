@@ -1,4 +1,4 @@
-//! The assembled WeChat inbound pipeline (DESIGN.md G.1, Part D/E/F).
+//! The assembled WeChat inbound pipeline (design.md G.1, Part D/E/F).
 //!
 //! [`WechatAdapter`] wires every projection built in Batches A–D into the single
 //! inbound path the TS adapters express in `processInbound`:

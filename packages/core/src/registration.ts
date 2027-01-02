@@ -1,5 +1,5 @@
 /**
- * Appservice registration helper (`--generate-registration`, DESIGN.md Part E).
+ * Appservice registration helper (`--generate-registration`, design.md Part E).
  *
  * Pure logic: derives the exclusive/disjoint ghost namespace regex from the SAME
  * prefix table used by ids.ts (ID-1 — a ghost MXID MUST live in the bridge's

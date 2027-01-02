@@ -4,7 +4,7 @@
  * Ports the download half of openclaw-china `extensions/wecom/src/bot.ts`
  * `processMediaInMessage` + `ws-gateway.ts` `downloadWecomWsMedia` (MIT, version
  * 2026.3.9-1); see /THIRD_PARTY_NOTICES.txt and /vendor/UPSTREAM.md. Three
- * deliberate thin-adapter changes (DESIGN.md F):
+ * deliberate thin-adapter changes (design.md F):
  *   1. The raw (still-encrypted) bytes are fetched via the transport's
  *      `downloadFile(url)` and decrypted HERE with the ported `decryptWecomMedia`
  *      (./crypto.js) rather than by the SDK, so WS and webhook modes share one

@@ -1,4 +1,4 @@
-//! Portal / ghost provisioning (DESIGN.md Part E.2 + G.1 steps 4/5, AMSS
+//! Portal / ghost provisioning (design.md Part E.2 + G.1 steps 4/5, AMSS
 //! ID-1/ID-2/PORTAL-STATE-*). A native Rust projection of
 //! `packages/core/src/provisioning.ts`. Pure logic: builds the create-room request
 //! and ghost-provisioning payloads with the fixed E.2 settings, and commits the

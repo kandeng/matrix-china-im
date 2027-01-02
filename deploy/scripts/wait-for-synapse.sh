@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ExecStartPre gate (DESIGN.md I.2): wait for Synapse before starting the bridge.
+# ExecStartPre gate (design.md I.2): wait for Synapse before starting the bridge.
 # The bridge also retries in-process, so this is a best-effort readiness gate,
 # not a hard dependency (never blocks startup forever).
 set -euo pipefail

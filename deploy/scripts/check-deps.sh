@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Dependency check (DESIGN.md I.4): FFmpeg is required by BOTH the TS and Rust
+# Dependency check (design.md I.4): FFmpeg is required by BOTH the TS and Rust
 # media-transcode paths. Fail loudly if missing.
 set -uo pipefail
 missing=0

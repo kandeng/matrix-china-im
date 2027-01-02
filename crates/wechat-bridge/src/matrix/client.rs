@@ -1,4 +1,4 @@
-//! The Matrix client port (DESIGN.md E.1). An injectable seam over the mature
+//! The Matrix client port (design.md E.1). An injectable seam over the mature
 //! `matrix-sdk` `Client`: the real Synapse-backed implementation lands in Batch E,
 //! while [`FakeMatrixClient`] gives the offline suite a hermetic, call-recording
 //! double (no network, no live WeChat). `async-trait` dyn-erases the port so both

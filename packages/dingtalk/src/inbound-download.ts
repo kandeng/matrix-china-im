@@ -3,7 +3,7 @@
  *
  * Ports the download half of openclaw-china `extensions/dingtalk/src/media.ts`
  * `downloadDingTalkFile` (MIT, version 2026.3.9-1); see /THIRD_PARTY_NOTICES.txt
- * and /vendor/UPSTREAM.md. Two deliberate thin-adapter changes (DESIGN.md F):
+ * and /vendor/UPSTREAM.md. Two deliberate thin-adapter changes (design.md F):
  *   1. Upstream wrote bytes to a temp file via `@openclaw-china/shared`; here we
  *      return the bytes in memory as a core `MediaAttachment` (the appservice
  *      uploads them straight to MXC — no bridge-local temp archive).

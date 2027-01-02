@@ -1,4 +1,4 @@
-//! The axum appservice transaction receiver (DESIGN.md E.1 escape hatch).
+//! The axum appservice transaction receiver (design.md E.1 escape hatch).
 //!
 //! `matrix-sdk-appservice` is UNPUBLISHED, so `PUT /_matrix/app/v1/transactions/{txnId}`
 //! is hand-rolled (~200 lines): verify `hs_token`, dedup `txnId` (the in-process
@@ -72,7 +72,7 @@ pub trait OutboundHandler: Send + Sync {
     fn handle(&self, portal: &PortalRow, event: &MatrixEvent);
 }
 
-/// The control-room sink (DESIGN.md G.3 / I.11, M6). When an admitted event's room
+/// The control-room sink (design.md G.3 / I.11, M6). When an admitted event's room
 /// is a configured control room, [`process_transaction`] hands it here INSTEAD of
 /// forwarding it to a platform. Declared structurally (not tied to a concrete
 /// dispatcher) so the pure receiver never depends on the runtime — mirroring the

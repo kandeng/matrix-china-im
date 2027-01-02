@@ -1,6 +1,6 @@
 /**
- * Typed contracts (DESIGN.md Part F). These interfaces are a *projection of the
- * AMSS* (docs/adapter-message-semantics.md); the Rust core mirrors them natively.
+ * Typed contracts (design.md Part F). These interfaces are a *projection of the
+ * AMSS* (docs/specs/adapter-message-semantics.md); the Rust core mirrors them natively.
  */
 
 export type Platform = "wechat_personal" | "wecom" | "dingtalk";
@@ -18,7 +18,7 @@ export interface AdapterCapabilities {
 }
 
 /**
- * Media bytes. DESIGN.md F.1 names `Buffer` for TS; we use the portable
+ * Media bytes. design.md F.1 names `Buffer` for TS; we use the portable
  * `Uint8Array` supertype (Node `Buffer` is a `Uint8Array`), which maps cleanly to
  * Rust `bytes::Bytes`.
  */

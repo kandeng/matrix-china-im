@@ -1,6 +1,6 @@
 /**
  * Portal membership: the auto-invite roster + G.1 step-4a re-invite
- * reconciliation (DESIGN.md Part J / G.1 step 4a / Part N `reinvite_*`, M7).
+ * reconciliation (design.md Part J / G.1 step 4a / Part N `reinvite_*`, M7).
  *
  * Two concerns live together because they share one roster:
  *  - the **desired membership** (`autoInviteUsers`): the DSH-Movie service bot +
@@ -16,7 +16,7 @@
  * Pure: {@link MembershipReconciler} holds only attempt/alert bookkeeping and
  * decides *who* to re-invite; the inbound pipeline executes the `getMembers` /
  * `invite` calls against the injectable `MatrixClient`, so the whole thing runs
- * offline against fakes (DESIGN.md Part L verifier). Secrets never appear here
+ * offline against fakes (design.md Part L verifier). Secrets never appear here
  * (I.3): these are MXIDs, power levels, and policy toggles.
  */
 import type { MemberState, Membership } from "./matrix/client.js";

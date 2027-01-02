@@ -5,9 +5,9 @@
  * schema coupled to `@openclaw-china/shared` and the ChannelPlugin multi-account
  * machinery, which is an explicit NON-GOAL here (one bridge == one account). This
  * module keeps only the transport-relevant knobs and reads them from the process
- * environment (DESIGN.md I.3: secrets come from env, never committed).
+ * environment (design.md I.3: secrets come from env, never committed).
  *
- * WeCom supports two transports (DESIGN.md D.2): `ws` (WSClient long-connection,
+ * WeCom supports two transports (design.md D.2): `ws` (WSClient long-connection,
  * outbound-connected) and `webhook` (public HTTP + AES signature verification).
  * Credentials differ per mode: ws needs botId+secret; webhook needs
  * token+encodingAESKey. Group admission is expressed as a core `GroupMode` so the
@@ -23,7 +23,7 @@ import type {
   WecomWsImageReplyMode,
 } from "./types.js";
 
-/** Bounded inbound-queue overflow policy (DESIGN.md D.2 back-pressure). */
+/** Bounded inbound-queue overflow policy (design.md D.2 back-pressure). */
 export type OverflowPolicy = "drop_oldest" | "drop_newest" | "block";
 
 /** Resolved WeCom credentials for the active transport mode. */
@@ -95,7 +95,7 @@ export interface WecomBridgeConfig {
   /** Media size cap in megabytes (native image cap = 10 MB). */
   maxFileSizeMB: number;
   inboundMedia: InboundMediaConfig;
-  /** Bounded inbound queue depth (DESIGN.md D.2 back-pressure). */
+  /** Bounded inbound queue depth (design.md D.2 back-pressure). */
   inboundQueueMax: number;
   inboundOverflowPolicy: OverflowPolicy;
 }

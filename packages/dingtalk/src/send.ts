@@ -7,7 +7,7 @@
  *   1. REBRAND — the default markdown title was the vendor product name; it is
  *      now "Matrix China".
  *   2. `fetch`, the token manager, and the clock are injected so the send path is
- *      unit-testable offline against recorded fixtures (DESIGN.md Part L).
+ *      unit-testable offline against recorded fixtures (design.md Part L).
  *
  * DingTalk robot messages are markdown (`msgKey: sampleMarkdown`); the message
  * body is a JSON-encoded `{title, text}` in `msgParam`. Direct (1:1) messages go

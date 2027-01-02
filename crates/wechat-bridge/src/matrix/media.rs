@@ -1,4 +1,4 @@
-//! Media handling (DESIGN.md Part F.1/F.3, I.4).
+//! Media handling (design.md Part F.1/F.3, I.4).
 //!
 //! Pure, hermetic helpers only:
 //! - `mxc://` URI parse/validate (the wire type is `ruma::MxcUri`; we keep a

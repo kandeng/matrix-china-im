@@ -1,5 +1,5 @@
 /**
- * M8 Batch C — duplicate/echo suppression under load (DESIGN.md M8, H.4 dedup,
+ * M8 Batch C — duplicate/echo suppression under load (design.md M8, H.4 dedup,
  * G.2 loop/echo guard, I.6 metrics, Part L offline verifier).
  *
  * Where `reconnect-integrity.test.ts` proves a single clean restart, this suite

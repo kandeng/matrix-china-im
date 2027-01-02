@@ -1,4 +1,4 @@
-//! Durable persistence layer (DESIGN.md Part H). A native Rust projection of the
+//! Durable persistence layer (design.md Part H). A native Rust projection of the
 //! TypeScript `packages/core` persistence modules (`store.ts`, `sqlite-store.ts`,
 //! `dedup.ts`, `outbox.ts`) plus the WeChat-only durable custody journal.
 //!

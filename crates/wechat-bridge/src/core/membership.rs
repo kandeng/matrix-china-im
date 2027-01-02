@@ -1,5 +1,5 @@
 //! Portal membership: the auto-invite roster + G.1 step-4a re-invite
-//! reconciliation (DESIGN.md Part J / G.1 step 4a / Part N `reinvite_*`, M7).
+//! reconciliation (design.md Part J / G.1 step 4a / Part N `reinvite_*`, M7).
 //! A native Rust projection of `packages/core/src/membership.ts`.
 //!
 //! Two concerns live together because they share one roster:
@@ -14,7 +14,7 @@
 //!
 //! [`MembershipReconciler::plan`] is pure with respect to the homeserver: the
 //! caller passes the current member list + the clock and executes the returned
-//! invites, so the whole thing runs offline against fakes (DESIGN.md Part L
+//! invites, so the whole thing runs offline against fakes (design.md Part L
 //! verifier) and is byte-identical in shape to the TS twin. Secrets never appear
 //! here (I.3): these are MXIDs, power levels, and policy toggles.
 

@@ -1,5 +1,5 @@
 /**
- * The Matrix client port (DESIGN.md E.1) — the TypeScript projection of the Rust
+ * The Matrix client port (design.md E.1) — the TypeScript projection of the Rust
  * `crates/wechat-bridge/src/matrix/client.rs` seam.
  *
  * An injectable boundary over the live homeserver client. Three shapes share one

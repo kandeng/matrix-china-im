@@ -1,5 +1,5 @@
 /**
- * M7 Batch E — the bridge-side DSH-Movie **consumer contract-test** (DESIGN.md
+ * M7 Batch E — the bridge-side DSH-Movie **consumer contract-test** (design.md
  * Part J nuance 4 / G.6 #6, AMSS `BACKFILL-*` / `NOTICE-*` / `PORTAL-STATE-*`).
  *
  * G.6 #6 is proven **two-sided**: this is the *bridge* half. A simulated portal

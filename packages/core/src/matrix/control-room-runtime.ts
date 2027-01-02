@@ -1,5 +1,5 @@
 /**
- * The control-room runtime dispatcher (DESIGN.md G.3 / I.11, M6 Batch B).
+ * The control-room runtime dispatcher (design.md G.3 / I.11, M6 Batch B).
  *
  * {@link ControlRoomDispatcher} is the {@link ControlRoomSink} the pure receiver
  * ({@link processTransaction}) hands control-room events to. It resolves the

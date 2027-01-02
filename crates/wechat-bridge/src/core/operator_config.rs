@@ -1,4 +1,4 @@
-//! Operator control & observability config (DESIGN.md I.1 / I.6 / I.11, M6).
+//! Operator control & observability config (design.md I.1 / I.6 / I.11, M6).
 //!
 //! A single, shared, pure env loader for the cross-bridge M6 knobs — the same
 //! names every bridge reads (`CONTROL_ROOM_*`, `METRICS_PROMETHEUS_ENABLED`,

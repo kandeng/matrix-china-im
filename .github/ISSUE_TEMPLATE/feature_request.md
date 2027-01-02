@@ -17,4 +17,4 @@ What and why.
 - [ ] docs
 
 ## Notes
-If this changes the system design (docs/DESIGN.md), update the spec in the same PR.
+If this changes the system design (docs/design.md), update the spec in the same PR.

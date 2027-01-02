@@ -7,7 +7,7 @@
  * `extensions/wecom/src/ws-gateway.ts` (MIT, version 2026.3.9-1); see
  * /THIRD_PARTY_NOTICES.txt and /vendor/UPSTREAM.md.
  *
- * Two deliberate thin-adapter changes (DESIGN.md D.2/F):
+ * Two deliberate thin-adapter changes (design.md D.2/F):
  *   1. The upstream gateway was welded to Moltbot's multi-account runtime, an
  *      "activated conversation" registry, and the agent dispatch loop. Here it is
  *      reduced to a pure transport port: connect/disconnect, inbound event

@@ -1,6 +1,6 @@
 /**
  * AMSS QUOTE-* : m.relates_to construction, reverse-map, and the unmapped-reference
- * text fallback (DESIGN.md G.1 step 6).
+ * text fallback (design.md G.1 step 6).
  */
 import type { MappingStore } from "./store.js";
 

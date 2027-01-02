@@ -1,5 +1,5 @@
 /**
- * Control-room command surface (DESIGN.md Part G.3 / M6). Pure logic: parses
+ * Control-room command surface (design.md Part G.3 / M6). Pure logic: parses
  * `!`-prefixed operator commands and renders feedback as `m.notice` events
  * (NOTICE-1 — never an actionable `m.text`, so no bot↔bot loop). The runtime
  * layer (M5/M6) wires these to the store, adapter, and `/health`.

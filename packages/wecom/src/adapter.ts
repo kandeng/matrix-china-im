@@ -3,7 +3,7 @@
  *
  * Re-implements the inbound dispatch of openclaw-china
  * `extensions/wecom/src/{ws-gateway,monitor,bot}.ts` (MIT, version 2026.3.9-1) as
- * a thin adapter behind the core `RemoteAdapter` contract (DESIGN.md Part D.2/F/L).
+ * a thin adapter behind the core `RemoteAdapter` contract (design.md Part D.2/F/L).
  * The upstream Moltbot `ChannelPlugin`, multi-account runtime, and inline agent
  * dispatchers are NON-GOALS here (one bridge == one account); this adapter's only
  * job is:
@@ -25,7 +25,7 @@
  * and media size/mime gating + F.3 failure notices (MEDIA-*). Everything
  * side-effecting is injectable (transport factory, fetch, clock, webhook
  * registrar, logger) so the whole adapter runs offline against recorded fixtures —
- * the DESIGN.md Part L verifier constraint.
+ * the design.md Part L verifier constraint.
  */
 import {
   admitGroupMessage,

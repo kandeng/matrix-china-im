@@ -1,5 +1,5 @@
 /**
- * SqliteMappingStore: the durable, production MappingStore (DESIGN.md Part H).
+ * SqliteMappingStore: the durable, production MappingStore (design.md Part H).
  * One SQLite file per bridge, WAL journalled. Portal/ghost creation is a single
  * atomic statement (INSERT OR IGNORE / ON CONFLICT) so it is idempotent and
  * race-safe (ID-1/ID-2), matching MemoryMappingStore semantics exactly.

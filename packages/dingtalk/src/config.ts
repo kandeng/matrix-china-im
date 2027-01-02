@@ -5,7 +5,7 @@
  * schema coupled to `@openclaw-china/shared` and the ChannelPlugin multi-account
  * machinery, which is an explicit NON-GOAL here (one bridge == one account). This
  * module keeps only the transport-relevant knobs and reads them from the process
- * environment (DESIGN.md I.3: secrets come from env, never committed).
+ * environment (design.md I.3: secrets come from env, never committed).
  *
  * Group admission is expressed as a core `GroupMode` so the generic gate lives in
  * @matrix-china-im/core (AMSS GA-*), not in this adapter.
@@ -18,7 +18,7 @@ import type { GroupMode } from "@matrix-china-im/core";
 export type DmPolicy = "open" | "pairing" | "allowlist";
 /** Group admission policy. */
 export type GroupPolicy = "open" | "allowlist" | "disabled";
-/** Bounded inbound-queue overflow policy (DESIGN.md D.2 back-pressure). */
+/** Bounded inbound-queue overflow policy (design.md D.2 back-pressure). */
 export type OverflowPolicy = "drop_oldest" | "drop_newest" | "block";
 
 /** Resolved DingTalk app credentials. */
@@ -56,11 +56,11 @@ export interface DingtalkBridgeConfig {
   /** Media size cap in megabytes. */
   maxFileSizeMB: number;
   inboundMedia: InboundMediaConfig;
-  /** Delegate keep-alive ping/pong to the dingtalk-stream SDK (DESIGN.md D.2). */
+  /** Delegate keep-alive ping/pong to the dingtalk-stream SDK (design.md D.2). */
   keepAlive: boolean;
-  /** Delegate auto-reconnect to the dingtalk-stream SDK (DESIGN.md D.2). */
+  /** Delegate auto-reconnect to the dingtalk-stream SDK (design.md D.2). */
   autoReconnect: boolean;
-  /** Bounded inbound queue depth (DESIGN.md D.2 back-pressure). */
+  /** Bounded inbound queue depth (design.md D.2 back-pressure). */
   inboundQueueMax: number;
   inboundOverflowPolicy: OverflowPolicy;
 }

@@ -1,10 +1,10 @@
 # M5/M6 live-smoke harness
 
 A **reversible** acceptance harness that registers all three matrix-china-im
-appservices against a real Synapse and drives the DESIGN.md Part L / M5 + M6
+appservices against a real Synapse and drives the design.md Part L / M5 + M6
 acceptance sets end-to-end, then restores production state byte-for-byte.
 
-This is the **manual / gated** live smoke required by DESIGN.md M.4. It is
+This is the **manual / gated** live smoke required by design.md M.4. It is
 **NOT** part of default CI — CI stays offline + deterministic. Run it locally,
 on purpose, against a Synapse you control.
 

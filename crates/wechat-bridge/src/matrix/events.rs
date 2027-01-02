@@ -1,4 +1,4 @@
-//! Minimal Matrix appservice transaction wire types (DESIGN.md E.1 fallback).
+//! Minimal Matrix appservice transaction wire types (design.md E.1 fallback).
 //!
 //! `matrix-sdk-appservice` is UNPUBLISHED, so the receiver is hand-rolled over
 //! `axum`. These hand-rolled `serde` structs (rather than `ruma`) cover only what

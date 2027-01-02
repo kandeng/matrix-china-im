@@ -1,4 +1,4 @@
-//! Ported pacing (DESIGN.md Part N / D.3.1): human-like typing delay + daily send
+//! Ported pacing (design.md Part N / D.3.1): human-like typing delay + daily send
 //! cap. Deterministic: an injectable seeded RNG (mulberry32) keeps the
 //! conformance vectors reproducible across TS and Rust.
 //! Mirrors `packages/core/src/pacing.ts`.

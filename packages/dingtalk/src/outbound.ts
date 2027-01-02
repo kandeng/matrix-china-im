@@ -13,7 +13,7 @@
  *     text chunks + media sends and returns a core `SendResult`.
  *
  * Generic semantics stay in @matrix-china-im/core; this file is DingTalk transport
- * glue only (DESIGN.md Part F "thin adapters").
+ * glue only (design.md Part F "thin adapters").
  */
 import type {
   OutboundMessage,

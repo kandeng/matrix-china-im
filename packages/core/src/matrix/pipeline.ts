@@ -1,5 +1,5 @@
 /**
- * The two bridge pipelines (DESIGN.md G.1 inbound / G.2 outbound).
+ * The two bridge pipelines (design.md G.1 inbound / G.2 outbound).
  *
  * - {@link InboundPipeline} (remote -> Matrix): consumes a core `InboundMessage`
  *   emitted by a `RemoteAdapter`, then performs DEDUP-1, portal ensure (ID-2 +
@@ -15,7 +15,7 @@
  *
  * Both are pure composition over the injectable {@link MatrixClient} /
  * {@link MappingStore} / clock, so the whole bridge runs offline against fakes
- * (DESIGN.md Part L verifier).
+ * (design.md Part L verifier).
  */
 import type {
   InboundMessage,

@@ -1,4 +1,4 @@
-# Vendored upstream provenance & re-sync log (DESIGN.md D.2.1)
+# Vendored upstream provenance & re-sync log (design.md D.2.1)
 
 This directory holds **MIT-derived transport source** copied from `openclaw-china`
 (Moltbot). Only the WeCom + DingTalk **transport** is kept; the openclaw/Moltbot
@@ -6,7 +6,7 @@ plugin shell is stripped. Original MIT copyright headers are retained on every
 copied file; attribution is recorded in `/THIRD_PARTY_NOTICES.txt`.
 
 > `agent-wechat` (personal-WeChat) is **NOT** vendored - it is consumed as crates.io
-> dependencies by `crates/wechat-bridge` (see `docs/wechat-crates-pins.md`).
+> dependencies by `crates/wechat-bridge` (see `docs/build/wechat-crates-pins.md`).
 
 ## Forked upstream
 | Field | Value |

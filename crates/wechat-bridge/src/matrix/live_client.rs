@@ -1,4 +1,4 @@
-//! The live, Synapse-backed [`MatrixClient`] (DESIGN.md Part E.1, D.3.1 option A).
+//! The live, Synapse-backed [`MatrixClient`] (design.md Part E.1, D.3.1 option A).
 //!
 //! `matrix-sdk-appservice` is UNPUBLISHED, and `matrix-sdk`'s typed high-level
 //! Room APIs are single-user and sync-dependent — neither fits an *appservice*,

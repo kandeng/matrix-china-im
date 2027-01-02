@@ -27,7 +27,7 @@ thiserror = "2"
 getrandom = "0.4"
 # Batch C (Part E.1 axum appservice fallback): the hand-rolled
 # `PUT /_matrix/app/v1/transactions/{txnId}` receiver (matrix-sdk-appservice is
-# UNPUBLISHED -> docs/wechat-crates-pins.md). tokio drives the async runtime +
+# UNPUBLISHED -> docs/build/wechat-crates-pins.md). tokio drives the async runtime +
 # ffmpeg `tokio::process::Command` (I.4); async-trait erases the dyn MatrixClient
 # port so a Synapse-backed impl (Batch E) and the offline fake share one shape.
 # Batch E (main.rs boot harness): `net` binds the AS receiver TcpListener for
@@ -38,13 +38,13 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "ne
 axum = "0.8"
 async-trait = "0.1"
 # Batch A (M5, Part L/E.1): the mature `matrix-sdk` Client is the backbone of the
-# live `LiveMatrixClient` behind the `MatrixClient` port (DESIGN.md D.3.1 option A).
+# live `LiveMatrixClient` behind the `MatrixClient` port (design.md D.3.1 option A).
 # `matrix-sdk-appservice` is UNPUBLISHED, so we do NOT use its typed single-user /
 # sync-dependent Room APIs for appservice work: instead we reuse the Client's
 # shared `reqwest` handle (`http_client().raw()`) + homeserver URL and issue the
 # AS CS-API calls ourselves with `Authorization: Bearer <as_token>` and the
 # `?user_id=<ghost>` impersonation override (namespaced ghosts). Pinned EXACT
-# (=semver, docs/wechat-crates-pins.md). `default-features = false` drops the heavy
+# (=semver, docs/build/wechat-crates-pins.md). `default-features = false` drops the heavy
 # e2e-encryption + sqlite state store we never use as an appservice; only the TLS
 # backend (`rustls-aws-lc-rs` -> `reqwest/rustls`) is enabled. The loopback Synapse
 # smoke runs plain http, so no native-tls/openssl is pulled into the workspace.
@@ -61,6 +61,6 @@ tempfile = "3"
 # Test-only: `tower::ServiceExt::oneshot` drives the axum receiver over an
 # in-process request (no real socket) in `matrix::receiver` tests.
 tower = { version = "0.5", features = ["util"] }
-# Pinned EXACT (=semver) at M4 per docs/wechat-crates-pins.md (DESIGN.md D.3.1):
+# Pinned EXACT (=semver) at M4 per docs/build/wechat-crates-pins.md (design.md D.3.1):
 # matrix-sdk-appservice = "=0.x.y"
 # agent-wechat / wechat-hub crates       = "=x.y.z"

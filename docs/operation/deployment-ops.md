@@ -1,11 +1,11 @@
 # Deployment & operations
 
 > **Status: complete (M8).** This is the operator runbook for the three bridges
-> (WeChat=Rust `:9001`, WeCom=TS `:9002`, DingTalk=TS `:9003`). It covers DESIGN.md
+> (WeChat=Rust `:9001`, WeCom=TS `:9002`, DingTalk=TS `:9003`). It covers design.md
 > **I.2-I.10**: install, secrets/permissions, FFmpeg, safe stop, metrics, backup &
 > restore, log rotation, the single-host loopback assumption, and full Synapse
 > wiring. The units, env templates, and helper scripts live under
-> [`../deploy/`](../deploy/). The M6 operator-control sections (control room,
+> [`../../deploy/`](../../deploy/). The M6 operator-control sections (control room,
 > `/health`, `/metrics`, Prometheus scrape, structured logs) follow below.
 >
 > **systemd is the only supported deployment path in v1.** Container images are
@@ -13,7 +13,7 @@
 >
 > **For a from-scratch host install** (prerequisites/toolchains, PostgreSQL, optional
 > Caddy, Synapse, Element Web, and the bridges' first-time systemd setup + uninstall)
-> see [`INSTALLATION.md`](INSTALLATION.md). This runbook is the day-2 operator reference.
+> see [`installation.md`](../installation.md). This runbook is the day-2 operator reference.
 
 | Topic | Ref | Where |
 |---|---|---|
@@ -34,53 +34,24 @@
 
 ## Install runbook (systemd `--user`)
 
-The units run in the **user** scope by default (frozen DESIGN I.2). Prerequisites:
-Ubuntu 22.04, `node` on `/usr/bin/node` (TS bridges), a built Rust binary
-(`crates/wechat-bridge/target/release/matrix-china-wechat`), `ffmpeg`, and a
-reachable Synapse at `http://127.0.0.1:8008`.
+The units run in the **user** scope by default (frozen DESIGN I.2). The
+step-by-step first-time install — build, FFmpeg, the `0600` env files, generating
+the registrations, installing the units, `loginctl enable-linger`, start, and
+verify — lives in [`installation.md` §6](../installation.md#6-matrix-china-im-bridges)
+(service lifecycle + journal logs in [§7](../installation.md#7-service-lifecycle-and-logs)).
+Prerequisites: Ubuntu 22.04, `node` on `/usr/bin/node` (TS bridges), a built Rust
+binary, `ffmpeg`, and a reachable Synapse at `http://127.0.0.1:8008`.
 
-1. **Build.** `pnpm install && pnpm -r build` (produces `packages/*/dist/main.js`);
-   `cargo build --release -p matrix-china-wechat` (produces the Rust binary).
-2. **Install FFmpeg (I.4).** `sudo apt-get install -y ffmpeg`; confirm with
-   `deploy/scripts/check-deps.sh` (also wired as an `ExecStartPre`).
-3. **Create the env files (I.3).** For each bridge copy the template and lock it
-   down; fill in the real secrets:
-   ```bash
-   cd ~/matrix-china-im/deploy/env
-   for b in wechat wecom dingtalk; do
-     cp "$b.env.example" "$b.env"; chmod 0600 "$b.env"
-   done
-   chmod 0700 ~/matrix-china-im/deploy/env
-   ```
-   Set `DOMAIN`, the platform credentials, and reconcile `AS_TOKEN`/`HS_TOKEN`
-   with the generated registrations (next step).
-4. **Generate the registrations + wire Synapse** — see
-   [Synapse homeserver.yaml wiring](#synapse-homeserveryaml-wiring-part-e).
-5. **Install the units.**
-   ```bash
-   mkdir -p ~/.config/systemd/user
-   cp ~/matrix-china-im/deploy/systemd/*.service \
-      ~/matrix-china-im/deploy/systemd/im-bridges.target \
-      ~/.config/systemd/user/
-   systemctl --user daemon-reload
-   ```
-6. **Enable linger** so `--user` units survive SSH disconnect and start at boot:
-   ```bash
-   loginctl enable-linger "$USER"
-   ```
-7. **Start.** Any subset is fine (the target is a convenience, not a coupling —
-   no `After=`/`Wants=` between bridges):
-   ```bash
-   systemctl --user start im-bridges.target          # all three
-   systemctl --user start wecom-bridge.service        # or just one
-   systemctl --user enable im-bridges.target           # start on boot
-   ```
-8. **Verify.** `systemctl --user status <bridge>`, then
-   `curl -s http://127.0.0.1:9002/health` (and `:9001`/`:9003`).
-   `journalctl --user -u wecom-bridge -f` tails the structured log.
+This runbook adds only the day-2 nuances INSTALLATION defers to:
 
-`systemctl --user stop` is a **no-op for hand-started processes** — use
-[`deploy/scripts/stop.sh`](#i5-safe-stop-stopsh) as the reliable backstop.
+- **The `im-bridges.target` is a convenience, not a coupling** — no
+  `After=`/`Wants=` between bridges, so any subset starts/stops/restarts
+  independently.
+- **`systemctl --user stop` is a no-op for hand-started processes** — use
+  [`deploy/scripts/stop.sh`](#i5-safe-stop-stopsh) as the reliable identity-gated
+  backstop (I.5).
+- **Headless / boot-time deploys** convert the `--user` units to the system scope
+  (next section).
 
 ## Converting to a system service (boot at `multi-user`)
 
@@ -106,7 +77,7 @@ EnvironmentFile=/home/matrix-china/matrix-china-im/deploy/env/wecom.env
 # I.2/I.5: the PID dir; StateDirectory gives the bridge a 0700 state root.
 RuntimeDirectory=matrix-china
 RuntimeDirectoryMode=0700
-StateDirectory=matrix-china-wechat      # 0700, owned by User= (SQLite/state_dir)
+StateDirectory=matrix-china-wecom       # 0700, owned by User= (SQLite/state_dir)
 ExecStartPre=/home/matrix-china/matrix-china-im/deploy/scripts/check-deps.sh
 ExecStartPre=/home/matrix-china/matrix-china-im/deploy/scripts/wait-for-synapse.sh
 ExecStart=/usr/bin/node /home/matrix-china/matrix-china-im/packages/wecom/dist/main.js --registration ${REGISTRATION_PATH}
@@ -253,40 +224,27 @@ may force a **QR re-login**; never move the profile to a different host.
   credentials, firewall the transaction port to the Synapse host, mandatory
   NTP/chrony (AMSS TS-* +60s skew rejection), tuned MXC timeouts, and a
   threat-model re-eval (the exposed port becomes a real surface).
-- **Docker is deferred.** [`../deploy/docker-compose.yml`](../deploy/docker-compose.yml)
+- **Docker is deferred.** [`../../deploy/docker-compose.yml`](../../deploy/docker-compose.yml)
   keeps its skeleton for reference, but **no images/Dockerfiles ship in v1** and
   **systemd is the supported deployment path**. Do not deploy via compose until
   the images are produced and tested in a later milestone.
 
 ## Synapse `homeserver.yaml` wiring (Part E)
 
-Each bridge is a Synapse **appservice** with its **own** `registration.yaml`.
-Generate all three, lock them down, and point Synapse at them.
+Each bridge is a Synapse **appservice** with its **own** `registration.yaml`. The
+generate + wire commands are in
+[`installation.md` §6.3–§6.4](../installation.md#63-generate-the-registrations)
+(a template lives at
+[`../../deploy/synapse/homeserver.yaml.snippet`](../../deploy/synapse/homeserver.yaml.snippet)).
+The operator nuances this runbook adds:
 
-1. **Generate the registrations** (offline; mints random `as_token`/`hs_token`):
-   ```bash
-   # WeChat (Rust) — writes the file at the given path
-   crates/wechat-bridge/target/release/matrix-china-wechat \
-     --generate-registration deploy/synapse/registration-wechat.yaml
-   # WeCom / DingTalk (TS) — print YAML, redirect to the 0600 path
-   node packages/wecom/dist/main.js    --generate-registration > deploy/synapse/registration-wecom.yaml
-   node packages/dingtalk/dist/main.js --generate-registration > deploy/synapse/registration-dingtalk.yaml
-   chmod 0600 deploy/synapse/registration-*.yaml
-   ```
-2. **Reconcile the tokens.** Copy each registration's `as_token`/`hs_token` into
-   the matching `deploy/env/<bridge>.env` (`AS_TOKEN`/`HS_TOKEN`) so the bridge
-   and Synapse agree.
-3. **Point Synapse at all three** in `homeserver.yaml` (see
-   [`../deploy/synapse/homeserver.yaml.snippet`](../deploy/synapse/homeserver.yaml.snippet)):
-   ```yaml
-   app_service_config_files:
-     - /home/robot/matrix-china-im/deploy/synapse/registration-wechat.yaml
-     - /home/robot/matrix-china-im/deploy/synapse/registration-wecom.yaml
-     - /home/robot/matrix-china-im/deploy/synapse/registration-dingtalk.yaml
-   ```
-4. **Restart Synapse** (`sudo systemctl restart matrix-synapse`). Registration is
-   idempotent (PUT-by-id), so a Synapse restart never wedges a bridge; `/health`
-   reports `synapse:false` until connected.
+- **Reconcile the tokens.** Copy each registration's `as_token`/`hs_token` into
+  the matching `deploy/env/<bridge>.env` (`AS_TOKEN`/`HS_TOKEN`) so the bridge and
+  Synapse agree — a mismatch is the usual cause of `/health` reporting
+  `synapse:false`.
+- **Restart is safe.** Registration is idempotent (PUT-by-id), so a Synapse
+  restart never wedges a bridge; `/health` reports `synapse:false` until
+  connected.
 
 **Namespace table** (exclusive + pairwise-disjoint, as Synapse requires — each
 registration also reserves an exclusive **alias** namespace for its control room;
@@ -294,9 +252,9 @@ see the M6 control-room section below):
 
 | Bridge | AS `id` | users namespace | `url` | Bot MXID (`localhost`) |
 |---|---|---|---|---|
-| WeChat | `matrix-china-wechat` | `@wechat_.*` | `http://127.0.0.1:9001` | `@matrix-china-wechat:localhost` |
-| WeCom | `matrix-china-wecom` | `@wecom_.*` | `http://127.0.0.1:9002` | `@matrix-china-wecom:localhost` |
-| DingTalk | `matrix-china-dingtalk` | `@dingtalk_.*` | `http://127.0.0.1:9003` | `@matrix-china-dingtalk:localhost` |
+| WeChat | `matrix-china-wechat` | `@wx_.*` | `http://127.0.0.1:9001` | `@matrix-china-wechat:localhost` |
+| WeCom | `matrix-china-wecom` | `@wc_.*` | `http://127.0.0.1:9002` | `@matrix-china-wecom:localhost` |
+| DingTalk | `matrix-china-dingtalk` | `@dt_.*` | `http://127.0.0.1:9003` | `@matrix-china-dingtalk:localhost` |
 
 > Replace `localhost` with your real `server_name`/`DOMAIN`. Registrations are
 > `0600` and **gitignored** — never commit them (`deploy/synapse/README.md`).
@@ -330,14 +288,14 @@ and is never production-ready in v1. The gate is enforced in code
    `qr-login.png` in the state dir) on the disposable account.
 
 Live smoke steps for the gated platform are in
-[`smoke/smoke-wechat.md`](smoke/smoke-wechat.md). Setting the flag back to `false`
+[`../smoke/smoke-wechat.md`](../smoke/smoke-wechat.md). Setting the flag back to `false`
 disables the platform entirely (Part N).
 
 ---
 
 # M6 - Operator control & observability
 
-Landed at **M6** (DESIGN.md Part L / Part I). Every bridge (WeChat=Rust :9001,
+Landed at **M6** (design.md Part L / Part I). Every bridge (WeChat=Rust :9001,
 WeCom=TS :9002, DingTalk=TS :9003) serves `GET /health` and (opt-in) `GET
 /metrics` on its **existing loopback listener** - no new port is opened (I.9
 single-host assumption). All three read the **same** operator env knobs from a
@@ -375,7 +333,7 @@ generated registration therefore reserves an **exclusive alias namespace**:
 namespaces:
   aliases:
     - exclusive: true
-      regex: "#matrix-china-<label>-control.*"   # <label> = wechat_personal | wecom | dingtalk
+      regex: "#matrix-china-<label>-control.*"   # <label> = wechat | wecom | dingtalk
 ```
 
 The AS bot creates/owns the control room with that canonical alias

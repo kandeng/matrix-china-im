@@ -1,4 +1,4 @@
-# Golden conformance fixtures (DESIGN.md M.1)
+# Golden conformance fixtures (design.md M.1)
 
 Platform-agnostic input/expected pairs, each **tagged with its AMSS rule ID**
 (`TS-*`, `QUOTE-*`, `MEDIA-*`, `TEXT-*`, `ID-*`, `DEDUP-*`, `ERR-*`, `CAP-*`,
@@ -7,7 +7,7 @@ Platform-agnostic input/expected pairs, each **tagged with its AMSS rule ID**
 Published by the TS core (M1) and asserted by BOTH `vitest` (TS) and
 `cargo test` (Rust) so the two cores stay behaviourally identical.
 Default to small/synthetic blobs committed normally; git-LFS is a documented
-fallback only (see .gitattributes, DESIGN.md M.4).
+fallback only (see .gitattributes, design.md M.4).
 
 _Populated at M1; the `backfill/`, `notice/`, and `portal-state/` families were
 added at M7 (the shared `BACKFILL-*`/`NOTICE-*`/`PORTAL-STATE-*` consumer-relay

@@ -9,7 +9,7 @@ description = "personal-WeChat Matrix bridge - Rust, on matrix-sdk-appservice + 
 
 # Skeleton only (M0). M4 implements the bridge; the M4.0 spike confirms the
 # matrix-sdk-appservice shape and the agent-wechat crate pins
-# (docs/wechat-crates-pins.md, DESIGN.md D.3.1).
+# (docs/build/wechat-crates-pins.md, design.md D.3.1).
 
 [[bin]]
 name = "matrix-china-wechat"
@@ -50,6 +50,6 @@ reqwest = { workspace = true }
 tempfile = { workspace = true }
 # In-process axum router exercise (`ServiceExt::oneshot`) for the AS receiver.
 tower = { workspace = true }
-# Pinned EXACT at M4 (docs/wechat-crates-pins.md):
+# Pinned EXACT at M4 (docs/build/wechat-crates-pins.md):
 # matrix-sdk-appservice is UNPUBLISHED (0.0.1-reserved) -> axum fallback (E.1), pinned at Batch C.
 # wechat-hub is UNPUBLISHED + not in the public repo -> WechatBackend port + synthetic fake (Batch D).

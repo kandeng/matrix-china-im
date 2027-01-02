@@ -1,11 +1,11 @@
-//! Media / MXC helpers (AMSS MEDIA-*, DESIGN.md F.1). Pure logic only: magic-byte
+//! Media / MXC helpers (AMSS MEDIA-*, design.md F.1). Pure logic only: magic-byte
 //! mime sniffing, size/mime gating, msgtype mapping, MXC parsing, transcode
 //! decisions, caption-coalescing windows, and clean-rejection notices.
 //! Mirrors `packages/core/src/media.ts`.
 
 use serde::{Deserialize, Serialize};
 
-/// Canonical F.3 media-failure codes (DESIGN.md F.3 / acceptance #11).
+/// Canonical F.3 media-failure codes (design.md F.3 / acceptance #11).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MediaFailureCode {

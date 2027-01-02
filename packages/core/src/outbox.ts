@@ -1,5 +1,5 @@
 /**
- * Per-conversation FIFO outbox with retry/backoff + circuit-breaker (DESIGN.md G.2 step 7,
+ * Per-conversation FIFO outbox with retry/backoff + circuit-breaker (design.md G.2 step 7,
  * AMSS ERR-2/ERR-3). Deterministic: the clock and RNG are injected.
  */
 import type { Platform, SendResult } from "./types.js";

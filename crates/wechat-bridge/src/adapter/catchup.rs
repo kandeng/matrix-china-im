@@ -1,4 +1,4 @@
-//! The 15-minute catch-up window (DESIGN.md D.3.1, AMSS TS-3/TS-4).
+//! The 15-minute catch-up window (design.md D.3.1, AMSS TS-3/TS-4).
 //!
 //! `daemon.mjs` tags each inbound event with `origin: live|catchup` and, on
 //! reconnect, replays only the last `CATCHUP_MS = 15min`. That behaviour is

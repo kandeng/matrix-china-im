@@ -4,7 +4,7 @@
  * The outbound path takes an injectable `fetch`; these helpers build a recording
  * fake that returns real `Response` objects so `resp.ok`/`resp.text()`/
  * `resp.json()` behave exactly as in production, with zero network access
- * (DESIGN.md Part L verifier constraint).
+ * (design.md Part L verifier constraint).
  */
 import type { FetchFn } from "../../src/http.js";
 

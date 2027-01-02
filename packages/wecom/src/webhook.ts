@@ -6,7 +6,7 @@
  * reply/parse helpers) (MIT, version 2026.3.9-1); see /THIRD_PARTY_NOTICES.txt and
  * /vendor/UPSTREAM.md.
  *
- * Two deliberate thin-adapter changes (DESIGN.md D.2/F):
+ * Two deliberate thin-adapter changes (design.md D.2/F):
  *   1. The upstream handler was welded to Moltbot's inline agent dispatch + a
  *      streaming-reply state machine (it answered a POST with a `stream`
  *      placeholder and later appended agent chunks). Here the bridge runs NO

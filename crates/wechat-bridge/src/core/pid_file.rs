@@ -1,4 +1,4 @@
-//! I.5 PID-file helpers (DESIGN.md Part I.5, M8) — a native Rust projection of
+//! I.5 PID-file helpers (design.md Part I.5, M8) — a native Rust projection of
 //! `packages/core/src/pid-file.ts`.
 //!
 //! `deploy/scripts/stop.sh` must never kill on a port number alone: a freed port

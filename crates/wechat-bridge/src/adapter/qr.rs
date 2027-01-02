@@ -1,4 +1,4 @@
-//! The QR-login PNG lifecycle (DESIGN.md D.3.1 — ephemeral, single-use).
+//! The QR-login PNG lifecycle (design.md D.3.1 — ephemeral, single-use).
 //!
 //! The QR is a short-lived login-credential surface, so its on-disk PNG is treated
 //! like the custody journal: directory `0700`, file `0600`, never logged/committed.

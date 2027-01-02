@@ -1,4 +1,4 @@
-//! Bridge-local admission policy (DESIGN.md G.1 step 3 — the operator's DM/group
+//! Bridge-local admission policy (design.md G.1 step 3 — the operator's DM/group
 //! allow-lists and on/off switches).
 //!
 //! This is the *bridge-config* layer, deliberately kept separate from the generic

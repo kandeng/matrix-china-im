@@ -1,5 +1,5 @@
 /**
- * The live intent factory (DESIGN.md E.1 / M5 Batch D).
+ * The live intent factory (design.md E.1 / M5 Batch D).
  *
  * {@link AppserviceMatrixClient} is built on a structural {@link IntentLike} seam so
  * the offline core never loads a real homeserver client. This module supplies the

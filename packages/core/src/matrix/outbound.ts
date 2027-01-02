@@ -1,5 +1,5 @@
 /**
- * Outbound dispatch facade (DESIGN.md G.2 step 7, AMSS ERR-2/ERR-3).
+ * Outbound dispatch facade (design.md G.2 step 7, AMSS ERR-2/ERR-3).
  *
  * The retry/backoff/circuit-breaker engine already lives in `outbox.ts` (the
  * per-conversation FIFO {@link Outbox}). This module wires that engine onto the

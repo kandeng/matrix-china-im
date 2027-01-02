@@ -4,7 +4,7 @@
  * Re-implements the inbound dispatch of openclaw-china
  * `extensions/dingtalk/src/{bot-stream-handler,bot-handler}.ts` (MIT, version
  * 2026.3.9-1) as a thin adapter behind the core `RemoteAdapter` contract
- * (DESIGN.md Part F/L). The upstream Moltbot `ChannelPlugin`, agent-routing, and
+ * (design.md Part F/L). The upstream Moltbot `ChannelPlugin`, agent-routing, and
  * real-time reply dispatchers are NON-GOALS here (one bridge == one account);
  * this adapter's only job is:
  *
@@ -18,7 +18,7 @@
  *
  * Everything side-effecting is injectable (transport factory, fetch, clock,
  * token manager, logger) so the whole adapter runs offline against recorded
- * fixtures — the DESIGN.md Part L verifier constraint.
+ * fixtures — the design.md Part L verifier constraint.
  */
 import {
   admitGroupMessage,

@@ -22,7 +22,7 @@ assignees: ''
 Steps to reproduce, expected vs actual.
 
 ## AMSS rule(s) implicated (if known)
-e.g. QUOTE-3, DEDUP-1, MEDIA-2 (docs/adapter-message-semantics.md)
+e.g. QUOTE-3, DEDUP-1, MEDIA-2 (docs/specs/adapter-message-semantics.md)
 
 ## Logs (REDACTED)
 > Never paste as_token/hs_token, *.env contents, or WeChat credentials/QR codes.

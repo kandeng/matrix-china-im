@@ -2,7 +2,7 @@
 
 > **Status: complete (M8), operator manual-phase.** DingTalk uses the **official
 > Stream API** (outbound-connected — no public webhook required). Run against a
-> live DingTalk app + a throwaway Synapse (`../deployment-ops.md`, `README.md`
+> live DingTalk app + a throwaway Synapse (`../operation/deployment-ops.md`, `README.md`
 > common operational block).
 
 ## 1. Wiring

@@ -109,19 +109,19 @@ matrix-china-im/
 │   └── synapse/                    # registration.yaml ×3 (0600) + homeserver.yaml snippet
 ├── docs/                           # install, appservice registration, config schema,
 │                                   # per-platform caveats, security notes, systemd example,
-│                                   # adapter-message-semantics.md (AMSS — Part F.2),
-│                                   # dsh-movie-contract.md (consumer-side contract: m.notice-ignore,
+│                                   # specs/adapter-message-semantics.md (AMSS — Part F.2),
+│                                   # specs/dsh-movie-contract.md (consumer-side contract: m.notice-ignore,
 │                                   #   backfill non-actionable, auto-accept invites, portal-state hint
 │                                   #   — Part J nuance 4; mirror into dsh_movie's dsh-matrix-chat docs),
-│                                   # deployment-ops.md (systemd/secrets/FFmpeg/stop.sh/metrics/
+│                                   # operation/deployment-ops.md (systemd/secrets/FFmpeg/stop.sh/metrics/
 │                                   #   backup/log-rotation/multi-host — I.2–I.9),
-│                                   # wechat-crates-pins.md (exact agent-wechat crate pins + upgrade
+│                                   # build/wechat-crates-pins.md (exact agent-wechat crate pins + upgrade
 │                                   #   procedure + regression checklist — D.3.1),
 │                                   # SMOKE.md per bridge (live smoke-test checklist — M.2),
-│                                   # extending.md (add a new IM platform: implement RemoteAdapter,
+│                                   # specs/extending.md (add a new IM platform: implement RemoteAdapter,
 │                                   #   reuse the core, add AMSS fixtures + a minimal skeleton — M8.1),
-│                                   # QUICK_START.md (install/configure/run/verify + the security policy —
-│                                   #   the former root SECURITY.md, merged), CONTRIBUTING.md
+│                                   # usage.md (runtime usage: connect accounts, portal rooms, control room +
+│                                   #   the security policy — the former root SECURITY.md, merged), CONTRIBUTING.md
 │                                   #   (build/test/verify conventions), CHANGELOG.md (release history)
 ├── .github/                        # ISSUE_TEMPLATE/{bug_report,feature_request,config.yml}, CI workflows
 │                                   #   (CI prereqs: ffmpeg on BOTH TS + Rust jobs, Node/pnpm + Rust
@@ -248,7 +248,7 @@ Embedding removes **only** the transport + CLI/Docker/token-scoping shell:
 **Crate pinning & upgrade procedure.** Pin `agent-wechat` crates to an **exact crates.io semver**
 (`wechat-hub = "=1.4.2"`, leading `=`) — never a floating range, so `cargo update` cannot silently
 bump the SILK `#277` fix; commit `Cargo.lock`. Centralize pins in a root `[workspace.dependencies]`
-block (all crates `workspace = true`) mirrored by `docs/wechat-crates-pins.md` (exact versions + reason
+block (all crates `workspace = true`) mirrored by `docs/build/wechat-crates-pins.md` (exact versions + reason
 + last-verified date). Use a **rev-pinned git dep** (`git=…, rev="<sha>"`) *only* if the fix is
 unreleased on `main`. Because pins are exact, upstream breaking changes never arrive automatically; a
 bump is a deliberate, gated PR: change the pin → `cargo update -p wechat-hub` → full Rust suite **+ the
@@ -416,7 +416,7 @@ DSH-Movie's platform resolution (Part J nuance 1) falls through to layer (b), th
 namespace** (`@matrix-china-wechat:`), which an admin cannot rewrite. AMSS `PORTAL-STATE-*`.
 
 **Final `im.matrix_china.portal` state-event schema (fixed before M1; the normative copy lives in the
-AMSS `PORTAL-STATE-*` + `docs/dsh-movie-contract.md`).** `state_key` is always `""` (one per room):
+AMSS `PORTAL-STATE-*` + `docs/specs/dsh-movie-contract.md`).** `state_key` is always `""` (one per room):
 
 ```json
 {
@@ -535,7 +535,7 @@ cleanly (no partial send), surface via `getStatus()`.
 ### F.2 Adapter Message Semantics Spec (AMSS) — the cross-language source of truth
 
 Part F fixes the *shapes*; the *semantics* live in a normative, language-neutral spec
-**`docs/adapter-message-semantics.md`** (RFC-2119 MUST/SHOULD) so the Rust bridge cannot drift from
+**`docs/specs/adapter-message-semantics.md`** (RFC-2119 MUST/SHOULD) so the Rust bridge cannot drift from
 the TS core. Both the TS interfaces and the Rust structs are **projections of the AMSS**, and every
 M.1 conformance fixture is tagged with an AMSS **rule ID** for traceability. Rule catalog:
 
@@ -607,7 +607,7 @@ bridge is only an appservice *client* (Synapse owns the store + the only safe re
 may be referenced by many events/rooms), and homeserver admin tooling (`media_retention` policies, the
 admin media-delete API) is the right lever. The bridge cleans up only its **own local scratch** (the
 WeChat `media-cache` janitor D.3.1, temp transcode files, the QR PNG, `dedup`/`outbox` TTL pruning) —
-never the Synapse store. `docs/deployment-ops.md` states "media lifecycle is a homeserver
+never the Synapse store. `docs/operation/deployment-ops.md` states "media lifecycle is a homeserver
 responsibility; the bridges never delete MXC media" (deleting a portal room leaves its media orphaned
 unless Synapse retention reaps it — acceptable).
 
@@ -787,7 +787,7 @@ the control room) — **one-time, not continuous**. Normative rules:
    events do get replies. It also asserts the **freshness-gate fallback** (no reply to events whose
    `origin_server_ts` predates bot join) so DSH-Movie stays safe even if the marker is stripped. The
    test lives with the consumer (dsh_movie) but asserts against the shared **AMSS `BACKFILL-*`/`NOTICE-*`
-   fixtures**; tracked as the M.7 contract harness and `docs/dsh-movie-contract.md`.
+   fixtures**; tracked as the M.7 contract harness and `docs/specs/dsh-movie-contract.md`.
 
 ---
 
@@ -841,7 +841,7 @@ admin command** (e.g. a remote account deleted), never automatically.
 
 ### I.1 Liveness: panics, silent stalls, watchdog & `/health`
 
-> **Failure-mode matrix (consolidated in `docs/deployment-ops.md`):** each major scenario — **Synapse
+> **Failure-mode matrix (consolidated in `docs/operation/deployment-ops.md`):** each major scenario — **Synapse
 > downtime** (I.2: start-anyway + in-process retry + `/health synapse:false`), **IM platform
 > disconnect** (recovery ladder below + D.2 reconnect/back-pressure), **credential/session expiry**
 > (D.3.1 QR-login lifecycle; logout/kick → `AdapterStatus` + control-room alert), **silent stall**
@@ -951,7 +951,7 @@ that grabbed a freed port. Safe design:
     `matrix_china_media_cache_bytes{platform}` (WeChat).
 - **Binding:** `/metrics` stays **loopback-only** by default (Prometheus scrapes locally in the
   single-host v1); exposure over a network is a multi-host concern (I.9, non-goal). A scrape-config
-  snippet lives in `docs/deployment-ops.md`.
+  snippet lives in `docs/operation/deployment-ops.md`.
 
 ### I.7 Backup & restore
 
@@ -972,8 +972,8 @@ that grabbed a freed port. Safe design:
   restore the agent-wechat tree at 0700/0600 → start → verify `/health`. Replay-safety (D7: custody
   journal + dedup) makes restore dup/loss-safe within the journal window. **Not backed up:** the
   Synapse media store/MXC (non-goal, F.3), the regenerable `media-cache`, temp files. Full procedure in
-  `docs/deployment-ops.md`.
-- **Upgrade runbook (consolidated in `docs/deployment-ops.md`):** (1) read the `CHANGELOG`/migration
+  `docs/operation/deployment-ops.md`.
+- **Upgrade runbook (consolidated in `docs/operation/deployment-ops.md`):** (1) read the `CHANGELOG`/migration
   note for the target version (K.1); (2) **back up** (above) — mandatory before any upgrade or Part H
   schema migration; (3) `systemctl --user stop <bridge>`; (4) swap the binary/bundle (or pull the new
   release artifact / docker image); (5) apply any schema migration; (6) `--check-config` (I.10) then
@@ -995,7 +995,7 @@ that grabbed a freed port. Safe design:
   `postrotate kill -HUP`; `copytruncate` is the simpler default.
 - **Structured-log notes:** NDJSON is byte/line-safe to rotate (no multi-line records); **no
   pretty-print in production**; level via `LOG_LEVEL` (default `info`). Guidance in
-  `docs/deployment-ops.md`.
+  `docs/operation/deployment-ops.md`.
 
 ### I.9 Multi-host deployment (bridge ≠ Synapse host) — NON-GOAL for v1
 
@@ -1012,7 +1012,7 @@ that grabbed a freed port. Safe design:
   network (`homeserver.url` → `https://synapse-host:8008`, same TLS bar); (5) **NTP/chrony mandatory**
   (the AMSS TS-* +60s skew rejection); (6) **media latency/size** — tune MXC upload/download timeouts;
   (7) **threat-model re-eval** — the exposed port is a new surface and the `#304 root-on-loopback`
-  non-issue **becomes a real issue**. Checklist in `docs/deployment-ops.md`; a deferred non-goal for v1 (multi-host, I.9).
+  non-issue **becomes a real issue**. Checklist in `docs/operation/deployment-ops.md`; a deferred non-goal for v1 (multi-host, I.9).
 
 ### I.10 Config loading & validation (fail-fast)
 
@@ -1102,7 +1102,7 @@ Four nuances that keep the model exact:
 3. **One portal = one remote conversation, owned by exactly one bridge.** No co-bridged room spans
    two platforms. DSH-Movie sees N rooms, each backed by a single platform conversation.
 4. **The consumer-side contract is published, not assumed.** Everything DSH-Movie *owes* the bridges is
-   collected in a normative **`docs/dsh-movie-contract.md`** (bridge repo): **ignore all `m.notice`**
+   collected in a normative **`docs/specs/dsh-movie-contract.md`** (bridge repo): **ignore all `m.notice`**
    msgtype events (never an actionable turn — media-error placeholders, back-pressure notices); treat
    **`im.matrix_china.backfill: true`** as history/context only (readable, not actionable, G.6);
    **auto-accept invitations from a bridge AS bot** (so G.1 step-4a re-invite restores continuity); and
@@ -1137,7 +1137,7 @@ Four nuances that keep the model exact:
 - **Semver per bridge package** (`@matrix-china-im/*`, `matrix-china-wechat`); the monorepo tags
   releases `vMAJOR.MINOR.PATCH`. The portal state event already carries `bridge_version` (E.2) so a
   room records which bridge built it.
-- **The stable contract surface = the AMSS (F.2) + `docs/dsh-movie-contract.md` (Part J nuance 4).**
+- **The stable contract surface = the AMSS (F.2) + `docs/specs/dsh-movie-contract.md` (Part J nuance 4).**
   DSH-Movie depends only on the Matrix event contract, so **compatibility is judged against that
   surface**, not internal code.
 - **Non-breaking (MINOR/PATCH):** additive `im.matrix_china.*` fields, new optional flags with safe
@@ -1146,10 +1146,10 @@ Four nuances that keep the model exact:
 - **Breaking (MAJOR):** removing/renaming a contract field, changing `m.notice`/backfill/portal-state
   semantics, altering ghost-MXID or namespace schemes, or any change requiring a DSH-Movie code change.
   Every MAJOR bump ships a **`CHANGELOG.md` entry marked `BREAKING`** + a **migration note** in
-  `docs/dsh-movie-contract.md`, and the M.7 consumer contract-test is updated in the same PR.
-- **`CHANGELOG.md`** (Keep-a-Changelog format) per release; the Security section of `docs/QUICK_START.md` lists **supported versions**
+  `docs/specs/dsh-movie-contract.md`, and the M.7 consumer contract-test is updated in the same PR.
+- **`CHANGELOG.md`** (Keep-a-Changelog format) per release; the Security section of `docs/usage.md` lists **supported versions**
   (M8.1). Vendored `openclaw-china` provenance + the agent-wechat crate pins are versioned separately
-  (D.2.1 `vendor/UPSTREAM.md`, D.3.1 `docs/wechat-crates-pins.md`).
+  (D.2.1 `vendor/UPSTREAM.md`, D.3.1 `docs/build/wechat-crates-pins.md`).
 
 ---
 
@@ -1158,7 +1158,7 @@ Four nuances that keep the model exact:
 - **M0 — This design doc** (done on authoring) + create the `matrix-china-im` repo
   skeleton (pnpm workspace + cargo workspace + deploy/ + docs/ + LICENSE + NOTICE).
 - **M1 — Shared TS Matrix core** (`packages/core`): **author the AMSS (Part F.2,
-  `docs/adapter-message-semantics.md`) first**, then typed contracts, portal/ghost management,
+  `docs/specs/adapter-message-semantics.md`) first**, then typed contracts, portal/ghost management,
   mapping store (atomic transactional upserts), two-layer dedup, FIFO outbox, `m.relates_to`,
   media/MXC helpers, control room, `/health`, `--generate-registration`. Verifier:
   `verify-core-mapping.ts` (portal idempotency under race, dedup TTL, reply reverse-map, echo
@@ -1193,7 +1193,7 @@ Four nuances that keep the model exact:
   `!dingtalk login`, `!wecom login`, `!wechat login`, `!list-portals`, `!retry-failed`); `/health`;
   structured logs with remote+Matrix ids; metrics markers (msg count, media failures, disconnects).
 - **M7 — DSH-Movie integration + e2e.** Auto-invite the DSH-Movie bot to portals; prove it
-  reads/replies as a normal Matrix client (Part J). Author **`docs/dsh-movie-contract.md`** (Part J
+  reads/replies as a normal Matrix client (Part J). Author **`docs/specs/dsh-movie-contract.md`** (Part J
   nuance 4) + a simulated end-to-end harness (fake adapter ⇄ fake appservice) proving the full mirror
   before any live IM test. **Consumer contract-test (G.6 #6):** the simulated portal injects backfill +
   `m.notice` + tampered-portal-state events and asserts DSH-Movie generates **no spurious replies**
@@ -1210,10 +1210,10 @@ Four nuances that keep the model exact:
   "Supported vs Experimental" + consolidated "Non-goals (v1)" section** (multi-account, multi-host,
   per-conversation override, MXC retention, ghost GC, fuzz/chaos, no-OpenClaw-migration);
   **`.github/ISSUE_TEMPLATE/`** (`bug_report.md`, `feature_request.md`, `config.yml`); the Security
-  section of **`docs/QUICK_START.md`** (private vuln-disclosure, supported versions, "never paste
+  section of **`docs/usage.md`** (private vuln-disclosure, supported versions, "never paste
   secrets/`as_token`/`registration.yaml`", personal-WeChat ToS/ban warning); **`docs/CONTRIBUTING.md`**
   (build/test/verify + the CI prereqs, M.4);
-  **`docs/extending.md`** (add a new IM platform: implement `RemoteAdapter`, reuse the Matrix core,
+  **`docs/specs/extending.md`** (add a new IM platform: implement `RemoteAdapter`, reuse the Matrix core,
   add AMSS conformance fixtures — with a minimal adapter skeleton); **`CHANGELOG.md`** + committed
   `Cargo.lock`/`pnpm-lock.yaml` (K.1/M.4); a **mautrix comparison** paragraph for reviewers (polyglot
   Rust+TS, Chinese-IM-specific, shared-core parity enforced by the AMSS rather than a shared library);
@@ -1264,7 +1264,7 @@ asserted by **both** `vitest` (TS) and `cargo test` (Rust); any divergence fails
 
 Offline fixtures prove logic; this **manual** checklist proves the real platform handshake + real-Synapse
 registration, run against a real Synapse + Element on the target host (WeChat: a dedicated replaceable
-account — ban risk). Captured as a per-bridge `SMOKE.md` + `docs/deployment-ops.md`.
+account — ban risk). Captured as a per-bridge `SMOKE.md` + `docs/operation/deployment-ops.md`.
 
 - **A. Registration/boot:** `--generate-registration` accepted by Synapse (namespace regex OK); bridge
   boots; `/health` 200 with `synapse:true`; AS-bot MXID provisioned; a replayed `txnId` ignored.
@@ -1425,7 +1425,7 @@ into the portal; `mention-only` (default) bridges only @-mention / quote-reply-t
 inherited `openclaw-wechat-native` gate — **non-mention senders are never ghosted**, and quotes to
 unmirrored messages use the QUOTE-* text fallback (G.1 step 5/6). Receiving-all is low ban-risk (the
 risk is outbound volume, handled by pacing + `dailyCap`). `agent-wechat` crates are pinned to an
-**exact semver** (`=`) in `[workspace.dependencies]` + `docs/wechat-crates-pins.md` (D.3.1).
+**exact semver** (`=`) in `[workspace.dependencies]` + `docs/build/wechat-crates-pins.md` (D.3.1).
 DingTalk-bridge-only flags: `dingtalk_render_cards` (**off**),
 `card_fallback_to_text` (**on**, forced), `dingtalk_card_stream_max_ms` (120000),
 `dingtalk_card_stream_idle_ms` (30000), `dingtalk_card_stream_max_chars` (20000) — see G.5.

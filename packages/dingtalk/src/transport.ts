@@ -6,7 +6,7 @@
  * openclaw-china `extensions/dingtalk/src/bot-stream-handler.ts` (MIT, version
  * 2026.3.9-1); see /THIRD_PARTY_NOTICES.txt and /vendor/UPSTREAM.md.
  *
- * Stream mode is outbound-connected (DESIGN.md D.2): the bridge dials DingTalk's
+ * Stream mode is outbound-connected (design.md D.2): the bridge dials DingTalk's
  * gateway, so no public webhook is required. Keep-alive/reconnect are delegated
  * to the SDK. The `DWClient` is created through an injectable factory so the
  * adapter and this module are unit-testable offline against a fake client.

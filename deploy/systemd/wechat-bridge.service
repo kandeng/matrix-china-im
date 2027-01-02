@@ -20,7 +20,7 @@ RuntimeDirectoryMode=0700
 ExecStart=%h/matrix-china-im/crates/wechat-bridge/target/release/matrix-china-wechat
 Restart=on-failure
 RestartSec=3
-# EX_CONFIG (78): fail-closed on bad config, do NOT crash-loop (DESIGN.md I.10)
+# EX_CONFIG (78): fail-closed on bad config, do NOT crash-loop (design.md I.10)
 RestartPreventExitStatus=78
 StandardOutput=journal
 StandardError=journal

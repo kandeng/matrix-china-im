@@ -1,5 +1,5 @@
 /**
- * `/health` computation (DESIGN.md Part I.1). Pure logic: folds per-adapter
+ * `/health` computation (design.md Part I.1). Pure logic: folds per-adapter
  * liveness + Synapse/ffmpeg reachability into an operator-facing status. The
  * runtime HTTP layer (M5) serves the report; the systemd watchdog and control
  * room consume the same shape.

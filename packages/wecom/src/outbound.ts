@@ -17,7 +17,7 @@
  *
  * The in-turn *streaming* reply path lives in ./reply-context.js; this file is
  * the out-of-turn (proactive) path only. Generic semantics (media size/mime
- * gating, F.3 failure notices) stay in @matrix-china-im/core (DESIGN.md Part F
+ * gating, F.3 failure notices) stay in @matrix-china-im/core (design.md Part F
  * "thin adapters").
  */
 import {

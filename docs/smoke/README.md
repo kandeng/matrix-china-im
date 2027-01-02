@@ -1,4 +1,4 @@
-# Live smoke-test checklists (DESIGN.md M.2)
+# Live smoke-test checklists (design.md M.2)
 
 > **Status: complete (M8).** These are the **operator manual-phase** checklists.
 > M8 acceptance is **offline gates only** (CI green); the live systemd + Synapse
@@ -11,7 +11,7 @@
 Per-bridge functional + operational verification:
 
 - [`smoke-wechat.md`](smoke-wechat.md) — **EXPERIMENTAL**; dedicated disposable
-  account only, behind `ALLOW_PERSONAL_WECHAT=true` in a lab env (`../QUICK_START.md#security`).
+  account only, behind `ALLOW_PERSONAL_WECHAT=true` in a lab env (`../usage.md#9-security`).
 - [`smoke-wecom.md`](smoke-wecom.md) — WeCom, official API.
 - [`smoke-dingtalk.md`](smoke-dingtalk.md) — DingTalk, official Stream API.
 
@@ -51,4 +51,4 @@ per bridge you deploy:
   start: mappings survive, replay-safety keeps it dup/loss-safe. (WeChat: the
   SQLCipher profile is **device-bound** — same-host restore only.)
 
-Full procedures: [`../deployment-ops.md`](../deployment-ops.md).
+Full procedures: [`../operation/deployment-ops.md`](../operation/deployment-ops.md).

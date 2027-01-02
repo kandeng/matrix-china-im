@@ -1,5 +1,5 @@
 /**
- * Portal / ghost provisioning (DESIGN.md Part E.2 + G.1 steps 4/5, AMSS ID-1/
+ * Portal / ghost provisioning (design.md Part E.2 + G.1 steps 4/5, AMSS ID-1/
  * ID-2/PORTAL-STATE-*). Pure logic: builds the create-room request and the
  * ghost-provisioning payloads with the fixed E.2 settings, and commits the
  * resulting bijections into a MappingStore (first-writer-wins, idempotent under

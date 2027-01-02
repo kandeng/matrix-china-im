@@ -3,7 +3,7 @@
  *
  * `makeFakeTransport` records connect/disconnect/ack calls and lets a test push
  * `RobotStreamPayload`s through the registered handler, so the adapter can be
- * exercised end-to-end with zero network access (DESIGN.md Part L verifier).
+ * exercised end-to-end with zero network access (design.md Part L verifier).
  */
 import type {
   DingtalkTransport,

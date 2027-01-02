@@ -1,7 +1,7 @@
 /**
  * @matrix-china-im/wecom - WeCom bridge (M3).
  *
- * A thin `RemoteAdapter` on @matrix-china-im/core (DESIGN.md Parts D.2/F/L),
+ * A thin `RemoteAdapter` on @matrix-china-im/core (design.md Parts D.2/F/L),
  * porting the MIT WeCom transport from openclaw-china `extensions/wecom/`
  * (see /THIRD_PARTY_NOTICES.txt and /vendor/UPSTREAM.md). Two transports are
  * supported: `ws` (WSClient long-connection, outbound-connected) and `webhook`

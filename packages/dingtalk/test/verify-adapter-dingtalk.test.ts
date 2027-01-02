@@ -10,7 +10,7 @@ import type { InboundMessage, AdapterStatus } from "@matrix-china-im/core";
 import type { DingtalkRawMessage } from "../src/types.js";
 
 /**
- * verify-adapter-dingtalk (DESIGN.md Part L / M2 verifier): the DingTalk
+ * verify-adapter-dingtalk (design.md Part L / M2 verifier): the DingTalk
  * RemoteAdapter, driven by recorded stream payloads + a fake transport and fake
  * fetch, must produce exactly the expected core `InboundMessage`s offline. It
  * pins the end-to-end wiring: ACK + stream dedup, ID-3 group derivation, GA-*

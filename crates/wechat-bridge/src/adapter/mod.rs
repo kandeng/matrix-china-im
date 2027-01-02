@@ -1,4 +1,4 @@
-//! The WeChat adapter layer (DESIGN.md Part D — D.2.1 / D.3.1).
+//! The WeChat adapter layer (design.md Part D — D.2.1 / D.3.1).
 //!
 //! This is the "wrap-at-the-seam" boundary between the (UNPUBLISHED) embedded
 //! `wechat-hub` backend and the bridge's Matrix-facing logic:

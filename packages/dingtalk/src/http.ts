@@ -6,12 +6,12 @@
  * /vendor/UPSTREAM.md. Upstream inlined an `AbortController` + `setTimeout` in
  * every call site; here that boilerplate is factored into one `fetchWithTimeout`
  * and `fetch` is injectable so the whole outbound path is unit-testable offline
- * (DESIGN.md Part L verifier: recorded fixtures, no live network).
+ * (design.md Part L verifier: recorded fixtures, no live network).
  *
  * SECURITY: several DingTalk endpoints carry the OAuth token in the *query
  * string* (e.g. `/media/upload?access_token=...`). Error messages and logs built
  * here therefore never echo the URL — only the status/timeout — so a token cannot
- * leak through an exception string (DESIGN.md I.3, complements logger redaction).
+ * leak through an exception string (design.md I.3, complements logger redaction).
  */
 
 /** Injectable fetch. Node 22 provides a global `fetch`; tests pass a fake. */

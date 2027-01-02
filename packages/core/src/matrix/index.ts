@@ -1,5 +1,5 @@
 /**
- * The live Matrix appservice seam (DESIGN.md E.1 / G.2, M5).
+ * The live Matrix appservice seam (design.md E.1 / G.2, M5).
  *
  * - `client.js`: the {@link MatrixClient} port + the live {@link AppserviceMatrixClient}
  *   (over `matrix-appservice-bridge` intents) + the offline {@link FakeMatrixClient}.

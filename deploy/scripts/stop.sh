@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Safe stop (DESIGN.md Part I.5, M8).
+# Safe stop (design.md Part I.5, M8).
 #
 # Never kill on a port number alone: a freed port can be grabbed by an unrelated
 # process, and a blind sweep would murder it. The PID file is the PRIMARY identity

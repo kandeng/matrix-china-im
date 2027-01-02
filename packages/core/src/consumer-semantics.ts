@@ -1,5 +1,5 @@
 /**
- * Consumer-facing AMSS reference semantics (DESIGN.md Part J / G.6, AMSS
+ * Consumer-facing AMSS reference semantics (design.md Part J / G.6, AMSS
  * `BACKFILL-*` / `NOTICE-*` / `PORTAL-STATE-*`, M7).
  *
  * This module is the **single source of truth** for how a downstream consumer

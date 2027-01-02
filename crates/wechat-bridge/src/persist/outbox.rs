@@ -1,4 +1,4 @@
-//! Per-conversation FIFO outbox with retry/backoff + circuit-breaker (DESIGN.md
+//! Per-conversation FIFO outbox with retry/backoff + circuit-breaker (design.md
 //! G.2 step 7, AMSS ERR-2/ERR-3). A native Rust projection of
 //! `packages/core/src/outbox.ts`. Deterministic: the clock (`now_ms`) and RNG are
 //! injected, exactly as the TypeScript `Outbox` injects `now`/`rng`.

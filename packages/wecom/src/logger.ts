@@ -5,7 +5,7 @@
  * small self-contained implementation. Its one security-critical job is secret
  * redaction: WeCom traffic carries the AI-bot `secret`, the webhook `token`, the
  * `encodingAESKey`, and per-message media `aeskey` values, and NONE of them may
- * reach logs (DESIGN.md I.3). Every emitted line is passed through `redactSecrets`.
+ * reach logs (design.md I.3). Every emitted line is passed through `redactSecrets`.
  */
 
 /** Severity levels, ordered. */

@@ -1,4 +1,4 @@
-//! Batch B parity tests (DESIGN.md Part H). These mirror the TypeScript persistence
+//! Batch B parity tests (design.md Part H). These mirror the TypeScript persistence
 //! suites so the Rust store is behaviourally identical to `packages/core`:
 //!
 //! - `packages/core/test/sqlite-store.test.ts` (portal/ghost/event/dedup/outbox/session)

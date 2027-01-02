@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * DingTalk bridge boot (DESIGN.md Part L / M5 Batch C).
+ * DingTalk bridge boot (design.md Part L / M5 Batch C).
  *
  * Two modes:
  *   --generate-registration   Offline: mint + print the `registration.yaml`

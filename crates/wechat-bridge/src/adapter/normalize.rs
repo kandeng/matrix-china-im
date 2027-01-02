@@ -1,4 +1,4 @@
-//! Inbound normalization (DESIGN.md D.2.1 seam, G.1 step 2, AMSS SANITIZE-*/ID-3/TS-2).
+//! Inbound normalization (design.md D.2.1 seam, G.1 step 2, AMSS SANITIZE-*/ID-3/TS-2).
 //!
 //! Maps a RAW [`BackendMessage`] into a validated [`InboundMessage`] — the single
 //! boundary where remote-supplied strings are sanitized so every downstream

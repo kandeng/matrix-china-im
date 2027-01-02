@@ -1,5 +1,5 @@
 //! AMSS QUOTE-* : `m.relates_to` construction and the unmapped-reference text
-//! fallback (DESIGN.md G.1 step 6). Mirrors `packages/core/src/relates.ts`.
+//! fallback (design.md G.1 step 6). Mirrors `packages/core/src/relates.ts`.
 //! (`reverseMapReply` needs the mapping store and lands with Batch B.)
 
 use serde::Serialize;

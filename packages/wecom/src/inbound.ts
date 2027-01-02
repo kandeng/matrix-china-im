@@ -8,7 +8,7 @@
  * /THIRD_PARTY_NOTICES.txt and /vendor/UPSTREAM.md.
  *
  * All *generic* semantics are delegated to @matrix-china-im/core per AMSS and
- * DESIGN.md Part F ("thin adapters"):
+ * design.md Part F ("thin adapters"):
  *   - ID-3 group derivation -> `deriveIsGroup` (never trust a remote boolean;
  *     WeCom group-ness comes from `chattype === "group"`)
  *   - TS-2 timestamp        -> `resolveInboundTimestamp`

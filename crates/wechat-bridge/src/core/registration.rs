@@ -1,4 +1,4 @@
-//! Appservice registration helper (`--generate-registration`, DESIGN.md Part E).
+//! Appservice registration helper (`--generate-registration`, design.md Part E).
 //! A native Rust projection of `packages/core/src/registration.ts`.
 //!
 //! Pure logic: derives the exclusive/disjoint ghost namespace regex from the SAME

@@ -1,5 +1,5 @@
 /**
- * Tier-2 metrics registry + Prometheus text serializer (DESIGN.md Part I.6).
+ * Tier-2 metrics registry + Prometheus text serializer (design.md Part I.6).
  *
  * Dependency-free by design: the pure core stays dep-light and the SAME byte-level
  * text format is mirrored in Rust (`crates/wechat-bridge/src/core/metrics.rs`) and

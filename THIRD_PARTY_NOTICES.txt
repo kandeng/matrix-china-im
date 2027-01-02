@@ -16,11 +16,11 @@ MIT-licensed third-party components, consumed under TWO distinct models:
    transport is extracted the same way at M3 (pending). Because this is
    derivation, the MIT license text and copyright notice ship with the
    distributed source. Provenance (forked upstream repo/tag/date) and the
-   re-sync log are in vendor/UPSTREAM.md (DESIGN.md D.2.1).
+   re-sync log are in vendor/UPSTREAM.md (design.md D.2.1).
 
 2) agent-wechat (personal-WeChat protocol crates) - MIT - CRATES.IO DEPENDENCY
    The Rust bridge (crates/wechat-bridge) LINKS the published crates at build
-   time (exact =semver pins in docs/wechat-crates-pins.md, DESIGN.md D.3.1).
+   time (exact =semver pins in docs/build/wechat-crates-pins.md, design.md D.3.1).
    NOT vendored source: consumption, not derivation. Attribution is the
    dependency's own MIT license, surfaced via the cargo-deny / cargo-about
    license report.
@@ -29,4 +29,4 @@ DISCLAIMER: This project is NOT affiliated with, endorsed by, or sponsored by
 Tencent, WeChat, WeCom, DingTalk, or the Matrix.org Foundation.
 matrix-appservice-bridge and matrix-sdk are their respective projects.
 
-See also docs/DESIGN.md Part K (Licensing, attribution & versioning).
+See also docs/design.md Part K (Licensing, attribution & versioning).

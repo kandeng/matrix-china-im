@@ -4,7 +4,7 @@
  * Replaces the upstream dependency on `@openclaw-china/shared`'s logger with a
  * small self-contained implementation. Its one security-critical job is secret
  * redaction: DingTalk traffic carries `clientSecret`, OAuth `accessToken`, and
- * `Authorization: Bearer ...` values, and NONE of them may reach logs (DESIGN.md
+ * `Authorization: Bearer ...` values, and NONE of them may reach logs (design.md
  * I.3). Every emitted line is passed through `redactSecrets`.
  */
 

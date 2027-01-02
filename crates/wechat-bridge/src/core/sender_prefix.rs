@@ -1,4 +1,4 @@
-//! AMSS TEXT-3/TEXT-4 + DESIGN.md G.4: sender display-name resolution and
+//! AMSS TEXT-3/TEXT-4 + design.md G.4: sender display-name resolution and
 //! outbound prefixing. Mirrors `packages/core/src/sender-prefix.ts`.
 
 use super::sanitize::{sanitize_remote_string, SanitizeOptions};

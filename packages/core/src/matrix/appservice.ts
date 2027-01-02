@@ -1,5 +1,5 @@
 /**
- * The appservice transaction receiver (DESIGN.md E.1 / G.2) — the TypeScript
+ * The appservice transaction receiver (design.md E.1 / G.2) — the TypeScript
  * projection of the Rust `crates/wechat-bridge/src/matrix/{events,receiver}.rs`.
  *
  * `matrix-appservice`'s `AppService` emits per-event callbacks and hides the raw
@@ -133,7 +133,7 @@ export interface OutboundHandler {
 }
 
 /**
- * The control-room sink (DESIGN.md G.3 / I.11, M6). When an admitted event's room
+ * The control-room sink (design.md G.3 / I.11, M6). When an admitted event's room
  * is a configured control room, {@link processTransaction} hands it here INSTEAD
  * of forwarding it to a platform. Declared structurally (not imported from
  * `control-room-runtime.ts`) so the pure receiver never depends on the runtime

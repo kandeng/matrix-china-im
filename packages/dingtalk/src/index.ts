@@ -1,7 +1,7 @@
 /**
  * @matrix-china-im/dingtalk - DingTalk bridge (M2).
  *
- * A thin `RemoteAdapter` on @matrix-china-im/core (DESIGN.md Parts D.1/F/L),
+ * A thin `RemoteAdapter` on @matrix-china-im/core (design.md Parts D.1/F/L),
  * porting the MIT DingTalk Stream transport from openclaw-china
  * `extensions/dingtalk/` (see /THIRD_PARTY_NOTICES.txt and /vendor/UPSTREAM.md).
  * Stream mode is outbound-connected (no public webhook); all generic semantics

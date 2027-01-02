@@ -1,4 +1,4 @@
-//! The synthetic [`FakeWechatBackend`] (DESIGN.md D.3.1). A scriptable, hermetic
+//! The synthetic [`FakeWechatBackend`] (design.md D.3.1). A scriptable, hermetic
 //! [`WechatBackend`] that drives ALL offline/conformance/CI tests — no network, no
 //! live WeChat, no `wechat-hub`. Tests push raw [`BackendEvent`]s, script the
 //! connection/login state, and inspect recorded outbound sends.

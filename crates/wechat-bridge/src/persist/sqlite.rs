@@ -1,4 +1,4 @@
-//! `SqliteMappingStore`: the durable, production [`MappingStore`] (DESIGN.md Part H).
+//! `SqliteMappingStore`: the durable, production [`MappingStore`] (design.md Part H).
 //! A native Rust projection of `packages/core/src/sqlite-store.ts`.
 //!
 //! One SQLite file per bridge, WAL journalled, `synchronous=NORMAL`. Portal/ghost

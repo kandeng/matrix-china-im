@@ -4,14 +4,15 @@ WeChat / WeCom / DingTalk <-> [Matrix](https://matrix.org) (Synapse) **portal-ro
 A polyglot (**Rust + TypeScript**) monorepo producing **three Matrix Application Services**
 that mirror IM conversations bidirectionally into Synapse rooms.
 
-> **Design authority:** [`docs/DESIGN.md`](docs/DESIGN.md) - the system design spec
+> **Design authority:** [`docs/design.md`](docs/design.md) - the system design spec
 > (architecture, adapter sourcing, Matrix core, deployment, DSH-Movie integration,
 > licensing, milestones, verification).
 >
-> **New here?** Start with [`docs/QUICK_START.md`](docs/QUICK_START.md) (orientation
-> + security policy), then follow [`docs/INSTALLATION.md`](docs/INSTALLATION.md) for
-> the full single-host install (prerequisites, PostgreSQL, optional Caddy, Synapse,
-> Element Web, the bridges as systemd services, and uninstall).
+> **New here?** Follow [`docs/installation.md`](docs/installation.md) for the full
+> single-host install (prerequisites, PostgreSQL, optional Caddy, Synapse, Element
+> Web, the bridges as systemd services, and uninstall), then [`docs/usage.md`](docs/usage.md)
+> for runtime usage (connecting accounts, portal rooms, the control room) and the
+> security policy.
 
 ## Bridges
 
@@ -29,7 +30,7 @@ that mirror IM conversations bidirectionally into Synapse rooms.
   Tencent's ToS and can get an account **banned**. Gated behind `allow_personal_wechat`
   (**off by default**), lab/test only, dedicated disposable accounts. It is **never**
   production-ready in v1 regardless of test results. See
-  [`docs/QUICK_START.md` - Security](docs/QUICK_START.md#security).
+  [`docs/usage.md` - Security](docs/usage.md#9-security).
 
 ## Status
 
@@ -64,7 +65,7 @@ run by the operator against a live account using the checklists in
 - No **fuzz/chaos** testing (deferred hardening track).
 - **No migration** from any prior OpenClaw IM deployment - this is **greenfield / fresh-start only**.
 
-Details + rationale: [`docs/DESIGN.md`](docs/DESIGN.md) (Part A + Part N).
+Details + rationale: [`docs/design.md`](docs/design.md) (Part A + Part N).
 
 ## How this differs from mautrix-* bridges
 
@@ -74,7 +75,7 @@ Details + rationale: [`docs/DESIGN.md`](docs/DESIGN.md) (Part A + Part N).
 - **Chinese-IM-specific:** built for WeChat / WeCom / DingTalk semantics (mention-only
   group gating, cards, media quirks, quote/reply mapping).
 - **Parity by spec, not by shared library:** the two cores are kept behaviourally
-  consistent by the normative **AMSS** (`docs/adapter-message-semantics.md`) and shared
+  consistent by the normative **AMSS** (`docs/specs/adapter-message-semantics.md`) and shared
   **golden conformance fixtures** asserted by BOTH `vitest` and `cargo test`.
 
 ## Repository layout
@@ -86,8 +87,8 @@ packages/dingtalk    @matrix-china-im/dingtalk  DingTalk adapter (TS)
 crates/wechat-bridge matrix-china-wechat        WeChat bridge (Rust)
 vendor/              MIT-derived openclaw-china transport (provenance: vendor/UPSTREAM.md)
 deploy/              systemd units, env templates, scripts, docker-compose, synapse snippet
-docs/                DESIGN.md (frozen spec) + QUICK_START, AMSS, contract, ops,
-                     pins, extending, smoke, CONTRIBUTING, CHANGELOG
+docs/                design.md (frozen spec) + INSTALLATION, USAGE, AMSS, contract,
+                     ops, pins, extending, smoke, CONTRIBUTING, CHANGELOG
 ```
 
 ## Getting started
@@ -95,8 +96,8 @@ docs/                DESIGN.md (frozen spec) + QUICK_START, AMSS, contract, ops,
 Full from-scratch install on Ubuntu, in dependency order (prerequisites/toolchains,
 PostgreSQL, optional Caddy, Synapse, Element Web, the bridges as systemd services, a
 consolidated lifecycle + journal-log section, verify, and uninstall):
-[`docs/INSTALLATION.md`](docs/INSTALLATION.md). Quick orientation:
-[`docs/QUICK_START.md`](docs/QUICK_START.md).
+[`docs/installation.md`](docs/installation.md). Runtime usage + security policy:
+[`docs/usage.md`](docs/usage.md).
 
 Prereqs: Node >= 20 + pnpm >= 9, Rust stable, **FFmpeg** (both TS and Rust test jobs).
 
@@ -108,7 +109,7 @@ cargo fetch --locked                # Rust workspace
 
 Per-bridge install/quickstart (registration generation, `homeserver.yaml` wiring,
 systemd, first-run login) is documented under [`docs/`](docs/) - see
-[`docs/INSTALLATION.md`](docs/INSTALLATION.md), [`docs/deployment-ops.md`](docs/deployment-ops.md),
+[`docs/installation.md`](docs/installation.md), [`docs/operation/deployment-ops.md`](docs/operation/deployment-ops.md),
 and [`docs/smoke/`](docs/smoke/) (container images deferred).
 
 ## Development & verification

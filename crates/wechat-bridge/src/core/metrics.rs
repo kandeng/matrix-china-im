@@ -1,4 +1,4 @@
-//! Tier-2 metrics registry + Prometheus text serializer (DESIGN.md Part I.6).
+//! Tier-2 metrics registry + Prometheus text serializer (design.md Part I.6).
 //! A native Rust projection of `packages/core/src/metrics.ts`.
 //!
 //! Dependency-free by design: the SAME byte-level text format is shared with the

@@ -2,7 +2,7 @@
 
 > **Status: complete (M8), operator manual-phase.** WeCom uses the **official**
 > API. Run against a live WeCom app + a throwaway Synapse
-> (`../deployment-ops.md`, `README.md` common operational block).
+> (`../operation/deployment-ops.md`, `README.md` common operational block).
 
 ## 1. Wiring
 - [ ] Registration generated (`--generate-registration`), `0600`, wired into

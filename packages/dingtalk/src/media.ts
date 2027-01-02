@@ -7,7 +7,7 @@
  * *receiving* half was already ported to ./inbound-media.js in Batch 2. See
  * /THIRD_PARTY_NOTICES.txt and /vendor/UPSTREAM.md.
  *
- * Thin-adapter change (DESIGN.md Part F): the size/type gate is delegated to
+ * Thin-adapter change (design.md Part F): the size/type gate is delegated to
  * @matrix-china-im/core (AMSS MEDIA-1/MEDIA-2). Upstream trusted the caller's
  * claimed type; here `resolveOutboundMediaType` sniffs the effective mime from the
  * bytes and enforces the hard cap via core `checkMediaSize`/`sniffMimeType`, so a

@@ -1,4 +1,4 @@
-//! Consumer-facing AMSS reference semantics (DESIGN.md Part J / G.6, AMSS
+//! Consumer-facing AMSS reference semantics (design.md Part J / G.6, AMSS
 //! `BACKFILL-*` / `NOTICE-*` / `PORTAL-STATE-*`, M7). A native Rust projection of
 //! `packages/core/src/consumer-semantics.ts`.
 //!

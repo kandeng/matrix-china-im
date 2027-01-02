@@ -1,5 +1,5 @@
 /**
- * The bridge runtime composition (DESIGN.md Part L / G.1 + G.2).
+ * The bridge runtime composition (design.md Part L / G.1 + G.2).
  *
  * {@link BridgeRuntime} wires the five moving parts of one appservice bridge into
  * a single start/tick/stop lifecycle:

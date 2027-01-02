@@ -1,4 +1,4 @@
-//! The `media-cache/` eviction janitor (DESIGN.md D.3.1 — bounded, identity-gated).
+//! The `media-cache/` eviction janitor (design.md D.3.1 — bounded, identity-gated).
 //!
 //! agent-wechat's `media-cache/` may grow unbounded, so the bridge runs a janitor
 //! (hourly + on startup) enforcing `wechat_media_cache_max_bytes` and/or

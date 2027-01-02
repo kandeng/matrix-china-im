@@ -1,5 +1,5 @@
 /**
- * MappingStore contract (DESIGN.md Part H). The SQLite-backed implementation lands
+ * MappingStore contract (design.md Part H). The SQLite-backed implementation lands
  * in a later M1 batch; MemoryMappingStore is the offline reference/test double that
  * satisfies the same atomic-upsert contract.
  */

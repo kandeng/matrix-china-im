@@ -1,5 +1,5 @@
 /**
- * M8 Batch B — reconnect-without-corruption runtime verifier (DESIGN.md M8,
+ * M8 Batch B — reconnect-without-corruption runtime verifier (design.md M8,
  * D.3.1 catch-up, H.4 dedup, Part L offline verifier).
  *
  * The conformance family (`test/fixtures/reconnect/basic.json`) proves the pure

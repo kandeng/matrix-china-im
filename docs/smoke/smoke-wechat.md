@@ -4,7 +4,7 @@
 > disposable account + a throwaway Synapse. **EXPERIMENTAL / ban risk:** personal
 > WeChat uses an UNOFFICIAL protocol; live use risks a ToS violation and a
 > **permanent ACCOUNT BAN**. Use a **dedicated disposable** account only, in a lab
-> env (`../QUICK_START.md#security`, `../deployment-ops.md#personal-wechat-opt-in-experimental`).
+> env (`../usage.md#9-security`, `../operation/deployment-ops.md#personal-wechat-opt-in-experimental`).
 
 ## 0. Opt-in gate (must pass before any live test)
 - [ ] `ALLOW_PERSONAL_WECHAT=true` set in `deploy/env/wechat.env` (`0600`); a

@@ -1,4 +1,4 @@
-//! `MappingStore` contract (DESIGN.md Part H). A native Rust projection of
+//! `MappingStore` contract (design.md Part H). A native Rust projection of
 //! `packages/core/src/store.ts`. The durable SQLite implementation lives in
 //! [`super::sqlite`]; this module fixes the row shapes and the trait every
 //! backend must satisfy (atomic + idempotent upserts, per-conversation FIFO).
@@ -130,7 +130,7 @@ pub enum StoreError {
 /// Convenience alias for [`MappingStore`] results.
 pub type StoreResult<T> = Result<T, StoreError>;
 
-/// The durable mapping store contract (DESIGN.md Part H). Mirrors the TypeScript
+/// The durable mapping store contract (design.md Part H). Mirrors the TypeScript
 /// `MappingStore` interface exactly; `close()` is omitted because the Rust
 /// implementation releases the SQLite handle on [`Drop`].
 pub trait MappingStore {

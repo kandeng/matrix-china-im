@@ -11,17 +11,17 @@ step.
 
 > **Scope.** This is the *install* guide. Day-2 operations (secrets, safe-stop
 > internals, backup/restore/upgrade, metrics, log rotation, control-room authz) live
-> in [`deployment-ops.md`](deployment-ops.md); the design rationale in
-> [`DESIGN.md`](DESIGN.md). A quick orientation is in
-> [`QUICK_START.md`](QUICK_START.md). Runtime chat/operation will be covered in a
-> forthcoming `USAGE.md`.
+> in [`deployment-ops.md`](operation/deployment-ops.md); the design rationale in
+> [`design.md`](design.md). Runtime chat/operation — connecting your
+> WeChat / WeCom / DingTalk accounts, portal rooms, the control room, and the
+> security policy — is in [`usage.md`](usage.md).
 
 ---
 
 ## Architecture at a glance
 
 v1 is a **single host over loopback**
-([`deployment-ops.md` I.9](deployment-ops.md#i9-single-host-loopback--docker-deferred)).
+([`deployment-ops.md` I.9](operation/deployment-ops.md#i9-single-host-loopback--docker-deferred)).
 Nothing is exposed to the network by default:
 
 ```
@@ -461,7 +461,7 @@ alias `#matrix-china-<label>-control:<domain>` (`<label>` = `wechat_personal` |
 
 1. In the bridge env file (§6.2) set `CONTROL_ROOM_ADMINS` (your operator MXID) and,
    if you create the room yourself, `CONTROL_ROOM_IDS` (see
-   [`deployment-ops.md` — Control room (I.11)](deployment-ops.md#control-room-i11)).
+   [`deployment-ops.md` — Control room (I.11)](operation/deployment-ops.md#control-room-i11)).
 2. Join the control room (accept the bot's invite).
 3. Send operator commands — `!status`, `!list-portals`, `!retry-failed`,
    `!<platform> login`, `!help`. They are honored **only** in a control room and
@@ -520,7 +520,7 @@ Set at minimum in each `*.env`:
 - reconcile `AS_TOKEN` / `HS_TOKEN` with the registrations from §6.3.
 
 Personal WeChat stays **off** unless you explicitly opt in
-([`deployment-ops.md` — Personal-WeChat opt-in](deployment-ops.md#personal-wechat-opt-in-experimental)).
+([`deployment-ops.md` — Personal-WeChat opt-in](operation/deployment-ops.md#personal-wechat-opt-in-experimental)).
 
 ### 6.3 Generate the registrations
 
@@ -542,7 +542,7 @@ namespaces. They are **gitignored** — never commit them.
 
 Add all three to `app_service_config_files:` in Synapse's `homeserver.yaml`, then
 restart Synapse (§7.4). Full detail + namespace table:
-[`deployment-ops.md` — Synapse wiring (Part E)](deployment-ops.md#synapse-homeserveryaml-wiring-part-e).
+[`deployment-ops.md` — Synapse wiring (Part E)](operation/deployment-ops.md#synapse-homeserveryaml-wiring-part-e).
 
 ```yaml
 app_service_config_files:
@@ -569,7 +569,7 @@ loginctl enable-linger "$USER"
 For a **headless server** (boot with no logged-in user), convert each unit to the
 **system** scope (`/etc/systemd/system/`, `User=matrix-china`,
 `WantedBy=multi-user.target`) — full checklist in
-[`deployment-ops.md` — Converting to a system service](deployment-ops.md#converting-to-a-system-service-boot-at-multi-user).
+[`deployment-ops.md` — Converting to a system service](operation/deployment-ops.md#converting-to-a-system-service-boot-at-multi-user).
 
 Units installed: `im-bridges.target` (convenience group), `wechat-bridge.service`,
 `wecom-bridge.service`, `dingtalk-bridge.service`. Start/stop/status in §7.
@@ -646,7 +646,7 @@ systemctl --user status  wecom-bridge
 
 > **Bridges:** `systemctl --user stop` is a **no-op for hand-started processes.**
 > Use the identity-gated sweeper as the reliable backstop
-> ([`deployment-ops.md` I.5](deployment-ops.md#i5-safe-stop-stopsh)):
+> ([`deployment-ops.md` I.5](operation/deployment-ops.md#i5-safe-stop-stopsh)):
 >
 > ```bash
 > deploy/scripts/stop.sh --dry-run     # preview
@@ -706,10 +706,10 @@ Verify each layer before the next:
 - **Bridge `/health` shows `synapse:false`** — Synapse down, wrong
   `HOMESERVER_URL`, or a token mismatch between `*.env` and the registration.
 - **`ffmpeg:false`** — `sudo apt-get install -y ffmpeg`; ensure it is on the service
-  user's `PATH` ([`deployment-ops.md` I.4](deployment-ops.md#i4-runtime-dependencies-ffmpeg)).
+  user's `PATH` ([`deployment-ops.md` I.4](operation/deployment-ops.md#i4-runtime-dependencies-ffmpeg)).
 - **No control-room events reach the bridge** — the registration must reserve the
   control-room **alias** namespace, and `CONTROL_ROOM_IDS`/`CONTROL_ROOM_ADMINS`
-  must be set ([`deployment-ops.md` — Control room](deployment-ops.md#control-room-i11)).
+  must be set ([`deployment-ops.md` — Control room](operation/deployment-ops.md#control-room-i11)).
 - **Config errors exit `78` (`EX_CONFIG`)** — the bridges fail closed;
   `RestartPreventExitStatus=78` stops the crash-loop. Fix the env and restart.
 - **Timestamp-skew rejects** — install/enable `chrony` and confirm the clock.
@@ -718,4 +718,4 @@ Verify each layer before the next:
   on localhost for a lab.
 
 For deeper operator topics (secrets, backup/restore/upgrade, metrics, log rotation,
-safe-stop internals) see [`deployment-ops.md`](deployment-ops.md).
+safe-stop internals) see [`deployment-ops.md`](operation/deployment-ops.md).

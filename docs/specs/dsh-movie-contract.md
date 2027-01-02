@@ -1,6 +1,6 @@
 # DSH-Movie consumer contract (normative)
 
-> **Status: finalized at M7** (DESIGN.md Part J nuance 4 / G.6 #6). This is the
+> **Status: finalized at M7** (design.md Part J nuance 4 / G.6 #6). This is the
 > normative list of everything the **DSH-Movie consumer** owes the bridges. It is
 > **two-sided**: mirrored into `dsh_movie`'s own `dsh-matrix-chat` plugin docs, and
 > proven by a bridge-side stub-responder contract-test **and** a real-consumer
@@ -8,7 +8,7 @@
 > `packages/core/test/fixtures/{backfill,notice,portal-state}` (AMSS
 > `BACKFILL-*` / `NOTICE-*` / `PORTAL-STATE-*`).
 
-## The invariant (DESIGN.md Part J, D6)
+## The invariant (design.md Part J, D6)
 
 From DSH-Movie's perspective there is **only Matrix**. DSH-Movie connects to the
 local Synapse via the `dsh-matrix-chat` bot, is auto-invited to portal rooms,
@@ -74,7 +74,7 @@ consumer must therefore join on invite for that self-heal to work.
 ### 4. Portal-state is a hint, not routing truth (`PORTAL-STATE-*`)
 
 The `im.matrix_china.portal` state event (`state_key: ""`, one per room; schema:
-DESIGN.md E.2) is a **best-effort hint**, **NOT** routing truth (**PORTAL-STATE-1**).
+design.md E.2) is a **best-effort hint**, **NOT** routing truth (**PORTAL-STATE-1**).
 The bridge routes by its own `matrix_room_id` ↔ `portal_rooms` bijection (ID-4) and
 never by trusting this event. The consumer:
 
@@ -99,7 +99,7 @@ is the wrong tool** — it is per-user private, not a shared room fact.
 ## The reference decision (normative order)
 
 The consumer relay decision is defined once, in
-[`packages/core/src/consumer-semantics.ts`](../packages/core/src/consumer-semantics.ts)
+[`packages/core/src/consumer-semantics.ts`](../../packages/core/src/consumer-semantics.ts)
 (`decideRelay`), and asserted three ways against the same fixtures (TS core, Rust
 `wechat-bridge`, and the `dsh_movie` consumer). The order is normative:
 

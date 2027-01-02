@@ -1,4 +1,4 @@
-//! `/health` computation (DESIGN.md Part I.1). A native Rust projection of
+//! `/health` computation (design.md Part I.1). A native Rust projection of
 //! `packages/core/src/health.ts`. Pure logic: folds per-adapter liveness +
 //! Synapse/ffmpeg reachability into an operator-facing status.
 

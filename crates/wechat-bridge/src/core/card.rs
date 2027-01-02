@@ -1,4 +1,4 @@
-//! CARD-* DingTalk card / richText normalization (DESIGN.md G.5). Pure logic:
+//! CARD-* DingTalk card / richText normalization (design.md G.5). Pure logic:
 //! a richText/card normalizes to a standard `m.text` (CARD-1: + an HTML
 //! `formatted_body`, HTML-escaped per SANITIZE-5) plus zero-or-more `m.image`
 //! parts in source order; an optional custom event is ADDITIVE-only (CARD-2);

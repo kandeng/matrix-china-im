@@ -1,4 +1,4 @@
-//! Cross-language conformance (DESIGN.md M.1, acceptance #9): the Rust core asserts
+//! Cross-language conformance (design.md M.1, acceptance #9): the Rust core asserts
 //! the SAME golden JSON fixtures as the TypeScript core
 //! (`packages/core/test/conformance.test.ts`, `media.test.ts`, `card.test.ts`,
 //! `media-failure.test.ts`, `conformance.extra.test.ts`). Byte-for-byte behavioural

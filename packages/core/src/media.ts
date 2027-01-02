@@ -1,5 +1,5 @@
 /**
- * Media / MXC helpers (AMSS MEDIA-*, DESIGN.md F.1). Pure logic only: magic-byte
+ * Media / MXC helpers (AMSS MEDIA-*, design.md F.1). Pure logic only: magic-byte
  * mime sniffing, size/mime gating, msgtype mapping, MXC parsing, transcode
  * decisions, caption-coalescing windows, and clean-rejection notices.
  *
@@ -9,7 +9,7 @@
  */
 
 /**
- * Canonical F.3 media-failure codes (DESIGN.md F.3 / acceptance #11). Surfaced in
+ * Canonical F.3 media-failure codes (design.md F.3 / acceptance #11). Surfaced in
  * an `m.notice` placeholder carrying the `im.matrix_china.media_error` field.
  */
 export type MediaFailureCode =

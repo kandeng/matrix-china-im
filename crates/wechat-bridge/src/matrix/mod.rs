@@ -1,4 +1,4 @@
-//! The Matrix application-service layer (DESIGN.md Part E, E.1 fallback).
+//! The Matrix application-service layer (design.md Part E, E.1 fallback).
 //!
 //! `matrix-sdk-appservice` is UNPUBLISHED, so this module hand-rolls the minimal
 //! appservice surface over `axum` plus an injectable [`client::MatrixClient`] port:

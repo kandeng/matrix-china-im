@@ -1,7 +1,7 @@
 /**
  * @matrix-china-im/core - shared TypeScript Matrix core (M1).
  *
- * Implements the AMSS (docs/adapter-message-semantics.md) semantics layer, the
+ * Implements the AMSS (docs/specs/adapter-message-semantics.md) semantics layer, the
  * stateful core (mapping store contract + offline reference impl, two-layer dedup,
  * FIFO outbox, m.relates_to, pacing, sender-prefix), the media/MXC helpers, the
  * SQLite-backed store, and the appservice layer (portal/ghost provisioning,
