@@ -14,7 +14,7 @@
     "audit": "pnpm audit --audit-level=high"
   },
   "devDependencies": {
-    "typescript": "^5.6.0",
+    "typescript": "^7.1.2",
     "vitest": "^2.1.0"
   }
 }
