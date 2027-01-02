@@ -22,7 +22,7 @@ jobs:
           node-version: 22
           # M0: no committed lockfile, so pnpm caching is disabled (setup-node cache
           # hard-fails without one). Re-enable `cache: pnpm` at M1.
-      # FFmpeg is required by BOTH jobs (media transcode fixtures - DESIGN.md M.4)
+      # FFmpeg is required by BOTH jobs (media transcode fixtures - design.md M.4)
       - name: Install FFmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: pnpm install --no-frozen-lockfile
